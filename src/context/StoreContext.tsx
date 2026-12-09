@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useRef, useCallback, type ReactNode } from 'react';
 import { ProductItem } from '@/lib/types';
 
 interface StoreContextType {
@@ -19,34 +19,59 @@ interface StoreContextType {
   openPolicyModal: (policy: string) => void;
   closePolicyModal: () => void;
   refreshProducts: () => Promise<void>;
+  seedProducts: (products: ProductItem[]) => void;
 }
 
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
 
+const DEFAULT_QUICK_TAGS = ['Almonds', 'Seeds', 'Herbs', 'Tea', 'Shilajit'];
+const DEFAULT_CATEGORIES = ['Nuts', 'Herbs & Supplements', 'Teas', 'Mixes & Butters', 'Spices'];
+
 export const StoreProvider = ({ children, initialProducts = [] }: { children: ReactNode; initialProducts?: ProductItem[] }) => {
   const [allProducts, setAllProducts] = useState<ProductItem[]>(initialProducts);
-  const [quickSearchTags, setQuickSearchTags] = useState<string[]>(() => {
-    try {
-      const cached = localStorage.getItem('tumanza_quick_tags');
-      if (cached) return JSON.parse(cached);
-    } catch {}
-    return ['Almonds', 'Seeds', 'Herbs', 'Tea', 'Shilajit'];
-  });
-  const [collectionCategories, setCollectionCategories] = useState<string[]>(() => {
-    try {
-      const cached = localStorage.getItem('tumanza_collection_cats');
-      if (cached) return JSON.parse(cached);
-    } catch {}
-    return ['Nuts', 'Herbs & Supplements', 'Teas', 'Mixes & Butters', 'Spices'];
-  });
+  const [quickSearchTags, setQuickSearchTags] = useState<string[]>(DEFAULT_QUICK_TAGS);
+  const [collectionCategories, setCollectionCategories] = useState<string[]>(DEFAULT_CATEGORIES);
   const [selectedProduct, setSelectedProduct] = useState<ProductItem | null>(null);
   const [orderProduct, setOrderProduct] = useState<ProductItem | null>(null);
   const [activePolicy, setActivePolicy] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const seededRef = useRef(false);
+
+  // Seed products that were already rendered on the server to avoid a duplicate fetch.
+  const seedProducts = useCallback((products: ProductItem[]) => {
+    if (!Array.isArray(products) || products.length === 0) return;
+    seededRef.current = true;
+    setAllProducts(products);
+  }, []);
+
+  useEffect(() => {
+    const locked = Boolean(selectedProduct || orderProduct || activePolicy);
+    document.body.style.overflow = locked ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [selectedProduct, orderProduct, activePolicy]);
 
   // Initialize Tags from localStorage / API
   useEffect(() => {
-    refreshProducts();
+    try {
+      const cachedTags = window.localStorage.getItem('tumanza_quick_tags');
+      if (cachedTags) {
+        const parsed = JSON.parse(cachedTags);
+        if (Array.isArray(parsed)) setQuickSearchTags(parsed.filter((item) => typeof item === 'string'));
+      }
+      const cachedCategories = window.localStorage.getItem('tumanza_collection_cats');
+      if (cachedCategories) {
+        const parsed = JSON.parse(cachedCategories);
+        if (Array.isArray(parsed)) setCollectionCategories(parsed.filter((item) => typeof item === 'string'));
+      }
+    } catch {}
+
+    // Defer the fetch one tick so a StoreSeeder rendered by the current page can
+    // populate products first; skip the fetch entirely when server data seeded it.
+    const productFetchTimer = setTimeout(() => {
+      if (!seededRef.current) refreshProducts();
+    }, 0);
 
     fetch('/api/tags')
       .then((res) => (res.ok ? res.json() : null))
@@ -67,6 +92,8 @@ export const StoreProvider = ({ children, initialProducts = [] }: { children: Re
         }
       })
       .catch(() => {});
+
+    return () => clearTimeout(productFetchTimer);
   }, []);
 
   const refreshProducts = async () => {
@@ -83,12 +110,10 @@ export const StoreProvider = ({ children, initialProducts = [] }: { children: Re
 
   const openProductModal = (product: ProductItem) => {
     setSelectedProduct(product);
-    document.body.style.overflow = 'hidden';
   };
 
   const closeProductModal = () => {
     setSelectedProduct(null);
-    document.body.style.overflow = '';
   };
 
   const openOrderPopup = (product?: ProductItem) => {
@@ -97,22 +122,18 @@ export const StoreProvider = ({ children, initialProducts = [] }: { children: Re
     } else if (selectedProduct) {
       setOrderProduct(selectedProduct);
     }
-    document.body.style.overflow = 'hidden';
   };
 
   const closeOrderPopup = () => {
     setOrderProduct(null);
-    document.body.style.overflow = '';
   };
 
   const openPolicyModal = (policy: string) => {
     setActivePolicy(policy);
-    document.body.style.overflow = 'hidden';
   };
 
   const closePolicyModal = () => {
     setActivePolicy(null);
-    document.body.style.overflow = '';
   };
 
   return (
@@ -133,6 +154,7 @@ export const StoreProvider = ({ children, initialProducts = [] }: { children: Re
         openPolicyModal,
         closePolicyModal,
         refreshProducts,
+        seedProducts,
       }}
     >
       {children}

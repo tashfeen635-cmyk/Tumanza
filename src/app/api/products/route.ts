@@ -52,7 +52,7 @@ export async function GET() {
   } catch (err: any) {
     console.error('Get products error:', err);
     return NextResponse.json(
-      { error: 'Internal server error', message: err?.message || 'Database error' },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }

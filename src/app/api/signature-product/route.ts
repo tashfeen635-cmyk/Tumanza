@@ -1,80 +1,27 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { connectDB } from '@/lib/db';
-import { SignatureProduct, Review } from '@/models';
+import { SignatureProduct } from '@/models';
 import { requireAdmin } from '@/lib/auth';
+import { getSignatureConfig, getSignaturePayload, SIGNATURE_PRODUCT_ID } from '@/lib/signature';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET() {
   try {
-    await connectDB();
-    let config = await SignatureProduct.findOne().lean();
-
-    if (!config) {
-      config = await SignatureProduct.create({
-        enabled: true,
-        published: true,
-        sectionHeading: 'OUR SIGNATURE PRODUCT',
-        mainHeading: 'Tumanza Shilajit',
-        tagline: 'Pure Power from Gilgit-Baltistan',
-        description: 'Pure Himalayan resin harvested from the majestic peaks of Gilgit-Baltistan. Rich in 84+ fulvic trace minerals and bioactive compounds for unmatched cellular energy, stamina, and holistic vitality.',
-        badge: 'PREMIUM QUALITY',
-        price: 59.0,
-        oldPrice: 79.0,
-        stock: 'In Stock',
-        category: 'Signature Product',
-        urduName: 'خالص سلاجیت',
-        images: ['/images/shilajit.png'],
-        highlights: [
-          { title: '84+ Minerals', subtitle: 'Fulvic & Humic Acid' },
-          { title: 'Stamina & Energy', subtitle: 'Natural Cellular Vitality' },
-          { title: 'Gilgit Harvest', subtitle: 'Authentic High-Altitude' },
-          { title: 'Lab Tested Purity', subtitle: '100% Certified Safe' },
-        ],
-        showRatings: true,
-        orderButtonText: 'Order Now',
-        shippingText: 'Free Nationwide Shipping',
-        paymentText: 'Secure Payment COD Available',
-        returnText: '100% Authentic Guaranteed',
-      });
-      config = await SignatureProduct.findById(config._id).lean();
+    const payload = await getSignaturePayload();
+    if (!payload) {
+      return NextResponse.json({ error: 'Signature product is not configured' }, { status: 500 });
     }
 
-    // Get review stats or default
-    const mainImg = config.images?.[0] || '/images/shilajit.png';
-
-    const populatedProduct = {
-      _id: config._id.toString(),
-      name: config.mainHeading,
-      urduName: config.urduName,
-      category: config.category,
-      price: config.price,
-      oldPrice: config.oldPrice,
-      stock: config.stock,
-      image: mainImg,
-      images: config.images,
-      badge: config.badge,
-      description: config.description,
-      section: 'signature',
-      rating: 5,
-      reviewAvg: 5,
-      reviewCount: 42,
-    };
-
-    return NextResponse.json({
-      ...config,
-      _id: config._id.toString(),
-      product: populatedProduct,
-    }, {
+    return NextResponse.json(payload, {
       headers: {
         'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
       },
     });
   } catch (err: any) {
     console.error('Get signature product error:', err);
-    return NextResponse.json({ error: 'Internal server error', message: err?.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -86,11 +33,10 @@ export async function PUT(request: Request) {
     }
 
     const body = await request.json();
-    await connectDB();
-
-    let config = await SignatureProduct.findOne();
+    await getSignatureConfig();
+    const config = await SignatureProduct.findById(SIGNATURE_PRODUCT_ID);
     if (!config) {
-      config = new SignatureProduct();
+      return NextResponse.json({ error: 'Signature product is not configured' }, { status: 500 });
     }
 
     if (typeof body.enabled === 'boolean') config.enabled = body.enabled;
@@ -128,6 +74,6 @@ export async function PUT(request: Request) {
     return NextResponse.json({ success: true, config });
   } catch (err: any) {
     console.error('Update signature product error:', err);
-    return NextResponse.json({ error: 'Internal server error', message: err?.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

@@ -3,6 +3,7 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 export interface IReview extends Document {
   productId: mongoose.Types.ObjectId;
   userId: mongoose.Types.ObjectId;
+  userName?: string;
   rating: number;
   comment: string;
   createdAt: Date;
@@ -11,6 +12,7 @@ export interface IReview extends Document {
 const reviewSchema = new Schema<IReview>({
   productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  userName: { type: String, trim: true, maxlength: 60 },
   rating: { type: Number, required: true, min: 1, max: 5 },
   comment: { type: String, default: '' },
   createdAt: { type: Date, default: Date.now },

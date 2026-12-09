@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import { connectDB } from '@/lib/db';
-import { Order, Product, SignatureProduct, nextOrderNumber } from '@/models';
+import { Order, Product, nextOrderNumber } from '@/models';
 import { requireAdmin, cleanStr, isValidEmail } from '@/lib/auth';
 import { sendOrderConfirmationEmail } from '@/lib/email';
 import { sendAdminPush } from '@/lib/push';
+import { getClientIp } from '@/lib/clientIp';
+import { checkRateLimit } from '@/lib/rateLimit';
+import { getSignatureConfig } from '@/lib/signature';
 
 export async function GET(request: Request) {
   try {
@@ -24,6 +27,14 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const limit = await checkRateLimit(`order:${getClientIp(request)}`, 10, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many order attempts. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } }
+      );
+    }
+
     await connectDB();
     const body = await request.json();
 
@@ -72,7 +83,7 @@ export async function POST(request: Request) {
     // when an item is not part of the standard product catalog.
     let signatureProduct: any = null;
     try {
-      signatureProduct = await SignatureProduct.findOne().lean();
+      signatureProduct = await getSignatureConfig();
     } catch {}
 
     const sanitizedItems = [];

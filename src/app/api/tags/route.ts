@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { connectDB } from '@/lib/db';
 import { Setting } from '@/models/Setting';
 import { requireAdmin } from '@/lib/auth';
@@ -41,8 +42,13 @@ export async function PUT(request: Request) {
       { upsert: true, new: true }
     );
 
+    revalidatePath('/', 'page');
+    revalidatePath('/shop');
+    revalidatePath('/products');
+
     return NextResponse.json({ success: true, tags });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to update tags' }, { status: 500 });
+  } catch (err) {
+    console.error('Update tags error:', err);
+    return NextResponse.json({ error: 'Failed to update tags' }, { status: 500 });
   }
 }

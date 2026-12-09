@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Token } from '@/models';
-import { requireAdmin } from '@/lib/auth';
+import { hashToken, requireAdmin } from '@/lib/auth';
 
 export async function POST(request: Request) {
   try {
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     const authHeader = request.headers.get('authorization') || '';
     const token = authHeader.slice(7);
     await connectDB();
-    await Token.deleteOne({ token });
+    await Token.deleteOne({ token: hashToken(token) });
 
     return NextResponse.json({ message: 'Logged out successfully' });
   } catch (err: any) {

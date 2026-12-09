@@ -28,6 +28,12 @@ export function safeEqual(a: string | number, b: string | number): boolean {
   return crypto.timingSafeEqual(ba, bb);
 }
 
+export function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+export const ADMIN_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+
 function scryptAsync(password: string, salt: string, len: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     crypto.scrypt(password, salt, len, (err, derivedKey) => {
@@ -152,10 +158,16 @@ export async function requireAdmin(request: Request): Promise<boolean> {
   if (!tokenStr) return false;
 
   await connectDB();
-  const found = await Token.findOne({ token: tokenStr });
-  if (found) return true;
+  const found = await Token.findOne({ token: hashToken(tokenStr) });
+  if (found) {
+    const createdAt = new Date(found.createdAt).getTime();
+    if (Number.isFinite(createdAt) && Date.now() - createdAt <= ADMIN_TOKEN_TTL_MS) {
+      return true;
+    }
+    await Token.deleteOne({ _id: found._id });
+    return false;
+  }
 
-  // Optional emergency access token, only when explicitly configured.
   const masterSecret = process.env.ADMIN_SECRET_TOKEN;
   if (!masterSecret) return false;
   return safeEqual(tokenStr, masterSecret);

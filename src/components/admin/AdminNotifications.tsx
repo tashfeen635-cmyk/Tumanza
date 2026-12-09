@@ -115,10 +115,16 @@ export default function AdminNotifications({ adminToken, onNavigate, variant = '
   const firstPollRef = useRef(true);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onNavigateRef = useRef(onNavigate);
+  const pushStateRef = useRef(pushState);
+  const toastTimersRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
     onNavigateRef.current = onNavigate;
   }, [onNavigate]);
+
+  useEffect(() => {
+    pushStateRef.current = pushState;
+  }, [pushState]);
 
   useEffect(() => {
     setShowIosHint(isIosDevice() && !isStandaloneApp());
@@ -267,13 +273,13 @@ export default function AdminNotifications({ adminToken, onNavigate, variant = '
 
       if (!isFirstPoll) {
         playNotificationSound();
-        if (pushState !== 'subscribed') {
+        if (pushStateRef.current !== 'subscribed') {
           void showBrowserNotification(fresh);
         }
         setToasts((prev) => fresh.concat(prev).slice(0, 3));
       }
     } catch {}
-  }, [adminToken, pushState, showBrowserNotification]);
+  }, [adminToken, showBrowserNotification]);
 
   useEffect(() => {
     if (!adminToken) return;
@@ -297,12 +303,21 @@ export default function AdminNotifications({ adminToken, onNavigate, variant = '
   }, [adminToken, poll]);
 
   useEffect(() => {
-    if (toasts.length === 0) return;
-    const timer = window.setTimeout(() => {
-      setToasts((prev) => prev.slice(0, -1));
-    }, 6000);
-    return () => window.clearTimeout(timer);
+    toasts.forEach((item) => {
+      if (toastTimersRef.current[item.id]) return;
+      toastTimersRef.current[item.id] = window.setTimeout(() => {
+        setToasts((prev) => prev.filter((toast) => toast.id !== item.id));
+        delete toastTimersRef.current[item.id];
+      }, 6000);
+    });
   }, [toasts]);
+
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      Object.values(timers).forEach((timer) => window.clearTimeout(timer));
+    };
+  }, []);
 
   const handleToggle = () => {
     unlockNotificationAudio();

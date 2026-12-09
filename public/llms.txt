@@ -5,6 +5,7 @@
 - Site: https://tumanza.com/
 - Shop: https://tumanza.com/shop
 - About: https://tumanza.com/about
+- Journal: https://tumanza.com/blog
 - Contact: https://tumanza.com/contact
 - Email: info@tumanza.com
 - WhatsApp: +92 317 0885816 (https://wa.me/923170885816)

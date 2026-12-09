@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     const result = reviews.map((r: any) => ({
       _id: r._id,
       productName: productMap[r.productId.toString()] || 'Deleted Product',
-      userName: userMap[r.userId.toString()] || 'Unknown',
+      userName: r.userName || (r.userId && userMap[r.userId.toString()]) || 'Unknown',
       rating: r.rating,
       comment: r.comment,
       createdAt: r.createdAt,

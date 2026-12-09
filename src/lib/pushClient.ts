@@ -52,11 +52,17 @@ export async function registerAdminServiceWorker(): Promise<ServiceWorkerRegistr
 }
 
 let cachedPublicKey = '';
+let cachedToken = '';
+
+export function clearPushKeyCache() {
+  cachedPublicKey = '';
+  cachedToken = '';
+}
 
 async function getPublicKey(
   adminToken: string
 ): Promise<{ key: string; state?: PushSubscriptionState }> {
-  if (cachedPublicKey) return { key: cachedPublicKey };
+  if (cachedPublicKey && cachedToken === adminToken) return { key: cachedPublicKey };
 
   try {
     const res = await fetch('/api/admin/push', {
@@ -67,6 +73,7 @@ async function getPublicKey(
     if (!res.ok) return { key: '', state: 'error' };
     const data = await res.json();
     cachedPublicKey = String(data.publicKey || '');
+    cachedToken = cachedPublicKey ? adminToken : '';
     return cachedPublicKey ? { key: cachedPublicKey } : { key: '', state: 'unconfigured' };
   } catch {
     return { key: '', state: 'error' };
@@ -112,8 +119,13 @@ export async function ensureAdminPushSubscription(
       body: JSON.stringify(subscription.toJSON()),
     });
 
-    return res.ok ? 'subscribed' : 'error';
+    if (!res.ok) {
+      clearPushKeyCache();
+      return 'error';
+    }
+    return 'subscribed';
   } catch {
+    clearPushKeyCache();
     const currentPermission = (
       typeof Notification !== 'undefined' ? Notification.permission : 'default'
     ) as NotificationPermission;

@@ -3,22 +3,23 @@ import { revalidatePath } from 'next/cache';
 import { connectDB } from '@/lib/db';
 import { Setting } from '@/models';
 import { requireAdmin, cleanStr } from '@/lib/auth';
-import { DEFAULT_INSTAGRAM_IMAGES } from '@/lib/constants';
+import { INSTAGRAM_FEED_SLOT_COUNT } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 const SETTING_KEY = 'instagram_feed';
-const SLOT_COUNT = DEFAULT_INSTAGRAM_IMAGES.length;
+const SLOT_COUNT = INSTAGRAM_FEED_SLOT_COUNT;
 
 function sanitizeImages(value: unknown): string[] | null {
-  if (!Array.isArray(value) || value.length !== SLOT_COUNT) return null;
+  if (!Array.isArray(value) || value.length > SLOT_COUNT) return null;
 
   const images = value.map((item) => cleanStr(String(item ?? ''), 1000));
-  if (images.some((image) => !image)) return null;
-  if (images.some((image) => !(image.startsWith('/') || /^https?:\/\//i.test(image)))) return null;
+  if (images.some((image) => image && !(image.startsWith('/') || /^https?:\/\//i.test(image)))) {
+    return null;
+  }
 
-  return images;
+  return Array.from({ length: SLOT_COUNT }, (_, index) => images[index] ?? '');
 }
 
 export async function GET() {
@@ -28,13 +29,13 @@ export async function GET() {
     const stored = sanitizeImages((doc?.value as any)?.images);
 
     return NextResponse.json(
-      { images: stored ?? DEFAULT_INSTAGRAM_IMAGES },
+      { images: stored ?? [] },
       { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate' } }
     );
   } catch (err: any) {
     console.error('Get Instagram feed error:', err);
     return NextResponse.json(
-      { error: 'Internal server error', message: err?.message },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }
@@ -51,7 +52,7 @@ export async function PUT(request: Request) {
     const images = sanitizeImages(body?.images);
     if (!images) {
       return NextResponse.json(
-        { error: `Exactly ${SLOT_COUNT} valid image paths or URLs are required` },
+        { error: `Up to ${SLOT_COUNT} valid image paths or URLs are allowed` },
         { status: 400 }
       );
     }
@@ -69,7 +70,7 @@ export async function PUT(request: Request) {
   } catch (err: any) {
     console.error('Update Instagram feed error:', err);
     return NextResponse.json(
-      { error: 'Internal server error', message: err?.message },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }

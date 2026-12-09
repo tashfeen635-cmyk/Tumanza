@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import '@/app/admin.css';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -18,8 +18,6 @@ import {
   Trash2,
   Eye,
   EyeOff,
-  CheckCircle,
-  AlertCircle,
   X,
   RefreshCw,
   Upload,
@@ -34,9 +32,12 @@ import SignatureProductEditor from '@/components/admin/SignatureProductEditor';
 import InstagramFeedEditor from '@/components/admin/InstagramFeedEditor';
 import AdminNotifications from '@/components/admin/AdminNotifications';
 import { unlockNotificationAudio } from '@/lib/notificationSound';
+import { useModalAccessibility } from '@/lib/useModalAccessibility';
 
 export default function AdminPage() {
   const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [dataError, setDataError] = useState('');
 
   // Login form
   const [username, setUsername] = useState('');
@@ -68,10 +69,6 @@ export default function AdminPage() {
   const [subscribers, setSubscribers] = useState<SubscriberRecord[]>([]);
   const [reviewsList, setReviewsList] = useState<any[]>([]);
   const [analyticsData, setAnalyticsData] = useState<any>(null);
-  const [revenueData, setRevenueData] = useState<{ labels: string[]; values: number[] }>({
-    labels: [],
-    values: [],
-  });
   const [quickSearchTags, setQuickSearchTags] = useState<string[]>(['Almonds', 'Seeds', 'Herbs', 'Tea', 'Shilajit']);
   const [newTagInput, setNewTagInput] = useState('');
   const [collectionCategories, setCollectionCategories] = useState<string[]>([
@@ -110,37 +107,78 @@ export default function AdminPage() {
   });
 
   const [viewingOrder, setViewingOrder] = useState<OrderRecord | null>(null);
-  const [uploadingImage, setUploadingImage] = useState(false);
+  const [, setUploadingImage] = useState(false);
+  const [extraImages, setExtraImages] = useState<string[]>([]);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState(false);
 
-  // Initial token check
+  const productModalRef = useRef<HTMLDivElement>(null);
+  const orderModalRef = useRef<HTMLDivElement>(null);
+
+  useModalAccessibility(productModalOpen, () => setProductModalOpen(false), productModalRef);
+  useModalAccessibility(Boolean(viewingOrder), () => setViewingOrder(null), orderModalRef);
+
   useEffect(() => {
+    let cancelled = false;
     const saved = localStorage.getItem('peaknuts_admin_token');
-    if (saved) {
-      setAdminToken(saved);
+    if (!saved) {
+      setCheckingAuth(false);
+      return;
     }
+
+    fetch('/api/admin/account', {
+      headers: { Authorization: `Bearer ${saved}` },
+      cache: 'no-store',
+    })
+      .then((res) => {
+        if (cancelled) return;
+        if (res.ok) {
+          setAdminToken(saved);
+        } else {
+          localStorage.removeItem('peaknuts_admin_token');
+          setLoginError('Your session has expired. Please sign in again.');
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        localStorage.removeItem('peaknuts_admin_token');
+        setLoginError('Could not verify your session. Please sign in again.');
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingAuth(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Open the section requested by a push notification
+  // Open the section requested by a push notification and keep the URL in sync
   useEffect(() => {
-    try {
-      const section = new URLSearchParams(window.location.search).get('section');
-      const allowed = [
-        'dashboard',
-        'products',
-        'signature',
-        'instagram',
-        'orders',
-        'subscribers',
-        'reviews',
-        'analytics',
-        'tags',
-        'categories',
-        'settings',
-      ];
-      if (section && allowed.includes(section)) {
-        setActiveSection(section as typeof activeSection);
-      }
-    } catch {}
+    const allowed = [
+      'dashboard',
+      'products',
+      'signature',
+      'instagram',
+      'orders',
+      'subscribers',
+      'reviews',
+      'analytics',
+      'tags',
+      'categories',
+      'settings',
+    ];
+    const syncFromUrl = () => {
+      try {
+        const section = new URLSearchParams(window.location.search).get('section');
+        if (section && allowed.includes(section)) {
+          setActiveSection(section as typeof activeSection);
+        }
+      } catch {}
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
   }, []);
 
   // Restore an active login lock countdown after a refresh
@@ -190,7 +228,13 @@ export default function AdminPage() {
       headers: { Authorization: `Bearer ${adminToken}` },
       cache: 'no-store',
     })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (res.status === 401) {
+          handleSessionExpired();
+          return null;
+        }
+        return res.ok ? res.json() : null;
+      })
       .then((data) => {
         if (data && typeof data.username === 'string') {
           setSettingsUsername(data.username);
@@ -199,29 +243,59 @@ export default function AdminPage() {
       .catch(() => {});
   }, [adminToken]);
 
+  const handleSessionExpired = () => {
+    setAdminToken(null);
+    localStorage.removeItem('peaknuts_admin_token');
+    setLoginError('Your session has expired. Please sign in again.');
+  };
+
+  const handleAdminResponse = async (res: Response, fallback: string) => {
+    if (res.ok) return true;
+    if (res.status === 401) {
+      handleSessionExpired();
+      return false;
+    }
+    const data = await res.json().catch(() => ({}));
+    alert(data.error || fallback);
+    return false;
+  };
+
   const fetchAllData = async () => {
     if (!adminToken) return;
     setLoadingData(true);
+    setDataError('');
     const headers = { Authorization: `Bearer ${adminToken}` };
 
     try {
-      const [prodsRes, ordsRes, subsRes, revRes, revsRes, anaRes, tagsRes, catsRes] = await Promise.all([
+      const responses = await Promise.all([
         fetch('/api/products', { cache: 'no-store' }),
         fetch('/api/orders', { headers, cache: 'no-store' }),
         fetch('/api/subscribers', { headers, cache: 'no-store' }),
-        fetch('/api/revenue', { headers, cache: 'no-store' }),
         fetch('/api/admin/reviews', { headers, cache: 'no-store' }),
         fetch('/api/admin/analytics', { headers, cache: 'no-store' }),
         fetch('/api/tags', { cache: 'no-store' }),
         fetch('/api/categories', { cache: 'no-store' }),
       ]);
+      const [prodsRes, ordsRes, subsRes, revsRes, anaRes, tagsRes, catsRes] = responses;
+
+      if (responses.some((res) => res.status === 401)) {
+        handleSessionExpired();
+        return;
+      }
+      if (responses.some((res) => !res.ok)) {
+        setDataError('Some data could not be loaded. Use Refresh to try again.');
+      }
 
       if (prodsRes.ok) setProducts(await prodsRes.json());
       if (ordsRes.ok) setOrders(await ordsRes.json());
       if (subsRes.ok) setSubscribers(await subsRes.json());
-      if (revRes.ok) setRevenueData(await revRes.json());
       if (revsRes.ok) setReviewsList(await revsRes.json());
-      if (anaRes.ok) setAnalyticsData(await anaRes.json());
+      if (anaRes.ok) {
+        setAnalyticsData(await anaRes.json());
+        setAnalyticsError(false);
+      } else {
+        setAnalyticsError(true);
+      }
       if (tagsRes.ok) {
         const tagsData = await tagsRes.json();
         if (Array.isArray(tagsData)) setQuickSearchTags(tagsData);
@@ -232,6 +306,7 @@ export default function AdminPage() {
       }
     } catch (e) {
       console.error('Failed to load admin data:', e);
+      setDataError('Could not load dashboard data. Use Refresh to try again.');
     } finally {
       setLoadingData(false);
     }
@@ -292,6 +367,15 @@ export default function AdminPage() {
     localStorage.removeItem('peaknuts_admin_token');
   };
 
+  const navigateToSection = (section: typeof activeSection) => {
+    setActiveSection(section);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('section', section);
+      window.history.replaceState(null, '', `${url.pathname}${url.search}`);
+    } catch {}
+  };
+
   const handleUpdateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!adminToken) return;
@@ -299,6 +383,13 @@ export default function AdminPage() {
 
     if (settingsNewPassword !== settingsConfirmPassword) {
       setSettingsMessage({ type: 'error', text: 'New password and confirmation do not match.' });
+      return;
+    }
+    if (
+      (settingsNewPassword || settingsConfirmPassword) &&
+      settingsNewPassword.length < 6
+    ) {
+      setSettingsMessage({ type: 'error', text: 'New password must be at least 6 characters.' });
       return;
     }
 
@@ -327,6 +418,9 @@ export default function AdminPage() {
         setSettingsNewPassword('');
         setSettingsConfirmPassword('');
         if (data.username) setSettingsUsername(data.username);
+        setAdminToken(null);
+        localStorage.removeItem('peaknuts_admin_token');
+        setLoginError(data.message || 'Credentials updated. Please sign in again.');
       } else {
         setSettingsMessage({ type: 'error', text: data.error || 'Failed to update credentials.' });
       }
@@ -360,6 +454,7 @@ export default function AdminPage() {
       shippingInfo: '',
       returnPolicy: '',
     });
+    setExtraImages([]);
     setUploadingImage(false);
     setProductModalOpen(true);
   };
@@ -386,6 +481,7 @@ export default function AdminPage() {
       shippingInfo: p.shippingInfo || '',
       returnPolicy: p.returnPolicy || '',
     });
+    setExtraImages(p.images?.slice(2) || []);
     setUploadingImage(false);
     setProductModalOpen(true);
   };
@@ -446,14 +542,15 @@ export default function AdminPage() {
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!adminToken) return;
+    if (!adminToken || savingProduct) return;
+    setSavingProduct(true);
 
     const url = editingProduct ? `/api/products/${editingProduct._id}` : '/api/products';
     const method = editingProduct ? 'PUT' : 'POST';
 
     const payload = {
       ...prodFormData,
-      images: [prodFormData.gallery1, prodFormData.gallery2].filter(Boolean),
+      images: [prodFormData.gallery1, prodFormData.gallery2, ...extraImages].filter(Boolean),
     };
 
     try {
@@ -466,15 +563,14 @@ export default function AdminPage() {
         body: JSON.stringify(payload),
       });
 
-      if (res.ok) {
+      if (await handleAdminResponse(res, 'Failed to save product')) {
         setProductModalOpen(false);
         fetchAllData();
-      } else {
-        const d = await res.json();
-        alert(d.error || 'Failed to save product');
       }
     } catch {
       alert('Network error saving product.');
+    } finally {
+      setSavingProduct(false);
     }
   };
 
@@ -485,7 +581,7 @@ export default function AdminPage() {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${adminToken}` },
       });
-      if (res.ok) {
+      if (await handleAdminResponse(res, 'Failed to delete product')) {
         setProducts((prev) => prev.filter((p) => p._id !== id));
       }
     } catch {
@@ -505,7 +601,7 @@ export default function AdminPage() {
         },
         body: JSON.stringify({ status }),
       });
-      if (res.ok) {
+      if (await handleAdminResponse(res, 'Failed to update status')) {
         setOrders((prev) =>
           prev.map((o) => (o._id === orderId ? { ...o, status } : o))
         );
@@ -523,7 +619,7 @@ export default function AdminPage() {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${adminToken}` },
       });
-      if (res.ok) {
+      if (await handleAdminResponse(res, 'Failed to delete subscriber')) {
         setSubscribers((prev) => prev.filter((s) => s._id !== id));
       }
     } catch {
@@ -539,7 +635,7 @@ export default function AdminPage() {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${adminToken}` },
       });
-      if (res.ok) {
+      if (await handleAdminResponse(res, 'Failed to delete review')) {
         setReviewsList((prev) => prev.filter((r) => r._id !== id));
       }
     } catch {
@@ -553,11 +649,17 @@ export default function AdminPage() {
     try {
       const res = await fetch('/api/seed', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${adminToken}` },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ confirm: true }),
       });
-      const data = await res.json();
-      alert(data.message || 'Seed executed');
-      fetchAllData();
+      if (await handleAdminResponse(res, 'Failed to seed.')) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.message || 'Seed executed');
+        fetchAllData();
+      }
     } catch {
       alert('Failed to seed.');
     }
@@ -568,6 +670,17 @@ export default function AdminPage() {
     const ordTotal = (ord.items || []).reduce((s, it) => s + it.qty * it.price, 0);
     return sum + ordTotal;
   }, 0);
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen bg-brand-charcoal flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="w-8 h-8 text-white animate-spin mx-auto mb-3" />
+          <p className="text-xs text-gray-300">Verifying session...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!adminToken) {
     /* ================= LOGIN SCREEN ================= */
@@ -691,7 +804,7 @@ export default function AdminPage() {
             return (
               <button
                 key={item.id}
-                onClick={() => setActiveSection(item.id as any)}
+                onClick={() => navigateToSection(item.id as any)}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors ${
                   isActive
                     ? 'bg-accent text-white font-semibold'
@@ -749,10 +862,18 @@ export default function AdminPage() {
         <div className="mb-6 flex items-center justify-end border-b border-gray-200 pb-3">
           <AdminNotifications
             adminToken={adminToken}
-            onNavigate={(section) => setActiveSection(section)}
+            onNavigate={(section) => navigateToSection(section)}
             variant="light"
           />
         </div>
+        {dataError && (
+          <div className="mb-6 flex items-center justify-between gap-3 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-800">
+            <span>{dataError}</span>
+            <button onClick={fetchAllData} className="font-bold underline">
+              Retry
+            </button>
+          </div>
+        )}
         {/* ================= SECTION: DASHBOARD ================= */}
         {activeSection === 'dashboard' && (
           <div className="space-y-8">
@@ -821,28 +942,39 @@ export default function AdminPage() {
               <h3 className="text-sm font-bold text-brand-charcoal uppercase tracking-wider mb-6">
                 Monthly Revenue Trend (Rs.)
               </h3>
-              <div className="h-56 flex items-end gap-2 sm:gap-4 pt-4 border-b border-gray-200">
-                {(revenueData.labels || []).map((lbl, idx) => {
-                  const val = revenueData.values[idx] || 0;
-                  const maxVal = Math.max(...(revenueData.values || [1]), 4000);
-                  const heightPercent = Math.max(8, (val / maxVal) * 100);
-
-                  return (
-                    <div key={idx} className="flex-1 flex flex-col items-center gap-2 group">
-                      <span className="text-[10px] text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity font-semibold">
-                        {val > 0 ? `Rs.${val}` : '0'}
-                      </span>
-                      <div
-                        style={{ height: `${heightPercent}%` }}
-                        className={`w-full rounded-t-md transition-all ${
-                          val > 0 ? 'bg-primary hover:bg-accent' : 'bg-gray-100'
-                        }`}
-                      />
-                      <span className="text-[11px] font-semibold text-gray-500 mt-2">{lbl}</span>
-                    </div>
-                  );
-                })}
-              </div>
+              {(() => {
+                const monthly: { month: string; revenue: number }[] = analyticsData?.monthlySales || [];
+                if (monthly.length === 0) {
+                  return <p className="text-xs text-gray-400 py-10 text-center">No revenue data yet.</p>;
+                }
+                const values = monthly.map((m) => m.revenue || 0);
+                const maxVal = Math.max(...values, 1);
+                return (
+                  <div className="h-56 flex items-end gap-2 sm:gap-4 pt-4 border-b border-gray-200">
+                    {monthly.map((m, idx) => {
+                      const val = values[idx];
+                      const heightPercent = val > 0 ? Math.max(8, (val / maxVal) * 100) : 0;
+                      const label = new Date(`${m.month}-01T00:00:00`).toLocaleString('en-US', {
+                        month: 'short',
+                      });
+                      return (
+                        <div key={m.month} className="flex-1 flex flex-col items-center gap-2 group">
+                          <span className="text-[10px] text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity font-semibold">
+                            {val > 0 ? `Rs.${val}` : '0'}
+                          </span>
+                          <div
+                            style={{ height: `${heightPercent}%` }}
+                            className={`w-full rounded-t-md transition-all ${
+                              val > 0 ? 'bg-primary hover:bg-accent' : 'bg-gray-100'
+                            }`}
+                          />
+                          <span className="text-[11px] font-semibold text-gray-500 mt-2">{label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Recent Orders Preview */}
@@ -852,7 +984,7 @@ export default function AdminPage() {
                   Recent Orders
                 </h3>
                 <button
-                  onClick={() => setActiveSection('orders')}
+                  onClick={() => navigateToSection('orders')}
                   className="text-xs font-semibold text-accent hover:underline"
                 >
                   View All Orders &rarr;
@@ -1264,6 +1396,13 @@ export default function AdminPage() {
                   </table>
                 </div>
               </div>
+            ) : analyticsError ? (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 flex items-center justify-between text-xs text-amber-800">
+                <span>Could not load analytics data.</span>
+                <button onClick={fetchAllData} className="font-bold underline">
+                  Retry
+                </button>
+              </div>
             ) : (
               <p className="text-xs text-gray-400">Loading analytics insights...</p>
             )}
@@ -1521,11 +1660,10 @@ export default function AdminPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">New Password *</label>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">New Password</label>
                   <div className="relative">
                     <input
                       type={showNewPassword ? 'text' : 'password'}
-                      required
                       minLength={6}
                       autoComplete="new-password"
                       value={settingsNewPassword}
@@ -1545,12 +1683,11 @@ export default function AdminPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Confirm New Password *
+                    Confirm New Password
                   </label>
                   <div className="relative">
                     <input
                       type={showConfirmPassword ? 'text' : 'password'}
-                      required
                       minLength={6}
                       autoComplete="new-password"
                       value={settingsConfirmPassword}
@@ -1567,6 +1704,10 @@ export default function AdminPage() {
                     </button>
                   </div>
                 </div>
+
+                <p className="text-[11px] text-gray-400">
+                  Leave both password fields blank to keep the current password.
+                </p>
 
                 {settingsMessage && (
                   <p
@@ -1589,7 +1730,7 @@ export default function AdminPage() {
                 </button>
 
                 <p className="text-[11px] text-gray-400">
-                  Your current session stays signed in after updating the credentials.
+                  All active sessions are signed out after updating credentials.
                 </p>
               </form>
             </div>
@@ -1604,9 +1745,17 @@ export default function AdminPage() {
             className="fixed inset-0 bg-black/70 backdrop-blur-sm"
             onClick={() => setProductModalOpen(false)}
           />
-          <div className="relative bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 z-10 border border-gray-100 max-h-[90vh] overflow-y-auto">
+          <div
+            ref={productModalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingProduct ? 'Edit Product' : 'Add New Product'}
+            className="relative bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 z-10 border border-gray-100 max-h-[90vh] overflow-y-auto"
+          >
             <button
+              type="button"
               onClick={() => setProductModalOpen(false)}
+              aria-label="Close product editor"
               className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
             >
               <X className="w-5 h-5" />
@@ -1870,9 +2019,14 @@ export default function AdminPage() {
 
               <button
                 type="submit"
-                className="w-full py-3 bg-brand-charcoal hover:bg-black text-white font-bold uppercase tracking-wider rounded-lg shadow mt-2 transition-colors"
+                disabled={savingProduct}
+                className="w-full py-3 bg-brand-charcoal hover:bg-black text-white font-bold uppercase tracking-wider rounded-lg shadow mt-2 transition-colors disabled:opacity-50"
               >
-                {editingProduct ? 'Save Changes' : 'Create Product'}
+                {savingProduct
+                  ? 'Saving...'
+                  : editingProduct
+                    ? 'Save Changes'
+                    : 'Create Product'}
               </button>
             </form>
           </div>
@@ -1886,9 +2040,17 @@ export default function AdminPage() {
             className="fixed inset-0 bg-black/70 backdrop-blur-sm"
             onClick={() => setViewingOrder(null)}
           />
-          <div className="relative bg-white rounded-2xl max-w-lg w-full p-6 sm:p-8 z-10 border border-gray-100 max-h-[85vh] overflow-y-auto">
+          <div
+            ref={orderModalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Order ${viewingOrder.orderId} details`}
+            className="relative bg-white rounded-2xl max-w-lg w-full p-6 sm:p-8 z-10 border border-gray-100 max-h-[85vh] overflow-y-auto"
+          >
             <button
+              type="button"
               onClick={() => setViewingOrder(null)}
+              aria-label="Close order details"
               className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
             >
               <X className="w-5 h-5" />

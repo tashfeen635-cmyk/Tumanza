@@ -1,98 +1,79 @@
+import { connectDB } from './db';
+import { getClientIp } from './clientIp';
+import { LoginAttempt } from '@/models';
+
 const MAX_ATTEMPTS = 3;
 const LOCK_MS = 60 * 1000;
 const FAILURE_WINDOW_MS = 15 * 60 * 1000;
-const MAX_TRACKED_KEYS = 5000;
 
-interface AttemptRecord {
-  failures: number;
-  lastFailure: number;
-  lockedUntil: number;
+export function getClientKey(request: Request, username = ''): string {
+  return `${getClientIp(request)}:${username.trim().toLowerCase()}`;
 }
 
-const attempts = new Map<string, AttemptRecord>();
-
-function pruneIfNeeded(now: number) {
-  if (attempts.size < MAX_TRACKED_KEYS) return;
-  for (const [key, record] of attempts) {
-    const expired =
-      record.lockedUntil > 0
-        ? record.lockedUntil <= now
-        : now - record.lastFailure > FAILURE_WINDOW_MS;
-    if (expired) attempts.delete(key);
-  }
-}
-
-export function getClientKey(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) {
-    const first = forwarded.split(',')[0].trim();
-    if (first) return first;
-  }
-  const realIp = request.headers.get('x-real-ip');
-  if (realIp) return realIp.trim();
-  const cfIp = request.headers.get('cf-connecting-ip');
-  if (cfIp) return cfIp.trim();
-  return 'unknown';
-}
-
-export function checkLoginLock(key: string): { locked: boolean; retryAfter: number } {
-  const now = Date.now();
-  pruneIfNeeded(now);
-
-  const record = attempts.get(key);
+export async function checkLoginLock(key: string): Promise<{ locked: boolean; retryAfter: number }> {
+  await connectDB();
+  const record = await LoginAttempt.findOne({ key }).lean();
   if (!record) return { locked: false, retryAfter: 0 };
 
-  if (record.lockedUntil > now) {
-    return { locked: true, retryAfter: Math.ceil((record.lockedUntil - now) / 1000) };
+  const now = Date.now();
+  const lockedUntil = record.lockedUntil ? new Date(record.lockedUntil).getTime() : 0;
+
+  if (lockedUntil > now) {
+    return { locked: true, retryAfter: Math.ceil((lockedUntil - now) / 1000) };
   }
-  if (record.lockedUntil > 0) {
-    attempts.delete(key);
+  if (lockedUntil > 0) {
+    await LoginAttempt.deleteOne({ key });
     return { locked: false, retryAfter: 0 };
   }
-  if (now - record.lastFailure > FAILURE_WINDOW_MS) {
-    attempts.delete(key);
+  if (now - new Date(record.lastFailure).getTime() > FAILURE_WINDOW_MS) {
+    await LoginAttempt.deleteOne({ key });
   }
   return { locked: false, retryAfter: 0 };
 }
 
-export function registerLoginFailure(key: string): {
+export async function registerLoginFailure(key: string): Promise<{
   locked: boolean;
   retryAfter: number;
   attemptsRemaining: number;
-} {
-  const now = Date.now();
-  pruneIfNeeded(now);
+}> {
+  await connectDB();
+  const now = new Date();
+  const record = await LoginAttempt.findOne({ key }).lean();
 
-  let record = attempts.get(key);
-  if (!record || (record.lockedUntil === 0 && now - record.lastFailure > FAILURE_WINDOW_MS)) {
-    record = { failures: 0, lastFailure: now, lockedUntil: 0 };
+  let failures = 1;
+  let lockedUntil: Date | null = null;
+
+  if (record) {
+    const existingLock = record.lockedUntil ? new Date(record.lockedUntil).getTime() : 0;
+    if (existingLock > now.getTime()) {
+      return {
+        locked: true,
+        retryAfter: Math.ceil((existingLock - now.getTime()) / 1000),
+        attemptsRemaining: 0,
+      };
+    }
+    const expiredWindow =
+      now.getTime() - new Date(record.lastFailure).getTime() > FAILURE_WINDOW_MS;
+    failures = existingLock > 0 || expiredWindow ? 1 : (record.failures || 0) + 1;
   }
 
-  if (record.lockedUntil > now) {
-    return {
-      locked: true,
-      retryAfter: Math.ceil((record.lockedUntil - now) / 1000),
-      attemptsRemaining: 0,
-    };
+  if (failures >= MAX_ATTEMPTS) {
+    lockedUntil = new Date(now.getTime() + LOCK_MS);
   }
 
-  record.failures += 1;
-  record.lastFailure = now;
+  await LoginAttempt.updateOne(
+    { key },
+    { $set: { key, failures, lastFailure: now, lockedUntil } },
+    { upsert: true }
+  );
 
-  if (record.failures >= MAX_ATTEMPTS) {
-    record.lockedUntil = now + LOCK_MS;
-    attempts.set(key, record);
+  if (lockedUntil) {
     return { locked: true, retryAfter: Math.ceil(LOCK_MS / 1000), attemptsRemaining: 0 };
   }
-
-  attempts.set(key, record);
-  return {
-    locked: false,
-    retryAfter: 0,
-    attemptsRemaining: MAX_ATTEMPTS - record.failures,
-  };
+  return { locked: false, retryAfter: 0, attemptsRemaining: MAX_ATTEMPTS - failures };
 }
 
-export function clearLoginFailures(key: string) {
-  attempts.delete(key);
+export async function clearLoginFailures(key: string): Promise<void> {
+  await connectDB();
+  await LoginAttempt.deleteOne({ key });
 }

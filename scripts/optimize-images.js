@@ -52,17 +52,17 @@ async function optimizeImages() {
   }
 
   // Optimize logo
-  const logoPath = path.join(publicDir, 'img/tumanza-logo.png');
+  const logoPath = path.join(publicDir, 'img/tumanza-logo.webp');
   if (fs.existsSync(logoPath)) {
     try {
       const statsBefore = fs.statSync(logoPath);
       const buffer = await sharp(logoPath)
-        .resize(420, 140, { fit: 'inside', withoutEnlargement: true })
-        .png({ quality: 90, compressionLevel: 8 })
+        .resize(386, 70, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 92, effort: 5 })
         .toBuffer();
       fs.writeFileSync(logoPath, buffer);
       const statsAfter = fs.statSync(logoPath);
-      console.log(`Optimized tumanza-logo.png: ${(statsBefore.size / 1024).toFixed(1)} KB -> ${(statsAfter.size / 1024).toFixed(1)} KB`);
+      console.log(`Optimized tumanza-logo.webp: ${(statsBefore.size / 1024).toFixed(1)} KB -> ${(statsAfter.size / 1024).toFixed(1)} KB`);
     } catch (e) {}
   }
 

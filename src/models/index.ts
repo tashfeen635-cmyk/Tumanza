@@ -7,6 +7,8 @@ export * from './Wishlist';
 export * from './Subscriber';
 export * from './Revenue';
 export * from './Tokens';
+export * from './LoginAttempt';
+export * from './RateLimit';
 export * from './Counter';
 export * from './SignatureProduct';
 export * from './Setting';

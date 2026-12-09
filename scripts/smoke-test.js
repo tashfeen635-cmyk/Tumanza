@@ -2,7 +2,7 @@
 //
 // Usage:
 //   node scripts/smoke-test.js                       # tests the live site
-//   node scripts/smoke-test.js http://localhost:5000 # tests a local server
+//   node scripts/smoke-test.js http://localhost:3000 # tests a local server
 //
 // Exits with code 1 if any check fails.
 
@@ -34,6 +34,20 @@ function json(body) {
   console.log(`Smoke testing ${BASE}\n`);
 
   await check('products reachable', '/api/products', {}, 200);
+  const healthRes = await check('health reachable', '/api/health', {}, 200);
+  if (healthRes) {
+    const body = await healthRes.json().catch(() => ({}));
+    const leaked = Object.keys(body).some((key) =>
+      ['env', 'productCount', 'readyState', 'error'].includes(key)
+    );
+    if (leaked) {
+      failed++;
+      console.log('FAIL  health hides internals');
+    } else {
+      passed++;
+      console.log('ok    health hides internals');
+    }
+  }
   await check('orders require auth', '/api/orders', {}, 401);
   await check('debug endpoint removed', '/api/debug', {}, 404);
   await check('server.js not served', '/server.js', {}, 404);
@@ -44,12 +58,12 @@ function json(body) {
   await check('unknown product rejected', '/api/orders', json({
     customer: 'Test', email: 'test@example.com', phone: '000', city: 'X', address: 'Y',
     items: [{ name: '___NO_SUCH_PRODUCT___', qty: 1, price: 0.01 }]
-  }), 400);
+  }), [400, 429]);
   await check('invalid email rejected', '/api/orders', json({
     customer: 'Test', email: 'not-an-email', phone: '000', city: 'X', address: 'Y',
     items: [{ name: 'Organic Almonds', qty: 1, price: 0.01 }]
-  }), 400);
-  await check('bad admin login rejected', '/api/login', json({ username: 'admin', password: 'wrong-password' }), 401);
+  }), [400, 429]);
+  await check('bad admin login rejected', '/api/login', json({ username: 'admin', password: 'wrong-password' }), [401, 429]);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);

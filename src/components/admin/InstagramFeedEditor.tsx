@@ -9,23 +9,19 @@ import {
   Loader2,
   ArrowLeft,
   ArrowRight,
-  RotateCcw,
   CheckCircle,
   AlertCircle,
 } from 'lucide-react';
 import { InstagramIcon } from '@/components/common/Icons';
-import { DEFAULT_INSTAGRAM_IMAGES } from '@/lib/constants';
+import { INSTAGRAM_FEED_SLOT_COUNT } from '@/lib/constants';
 
-const SLOT_COUNT = DEFAULT_INSTAGRAM_IMAGES.length;
+const SLOT_COUNT = INSTAGRAM_FEED_SLOT_COUNT;
 
 function normalizeImages(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    const cleaned = value.map((item) => String(item ?? '').trim());
-    if (cleaned.length === SLOT_COUNT && cleaned.every(Boolean)) {
-      return cleaned;
-    }
-  }
-  return [...DEFAULT_INSTAGRAM_IMAGES];
+  const cleaned = Array.isArray(value)
+    ? value.map((item) => String(item ?? '').trim()).slice(0, SLOT_COUNT)
+    : [];
+  return Array.from({ length: SLOT_COUNT }, (_, index) => cleaned[index] ?? '');
 }
 
 interface InstagramFeedEditorProps {
@@ -33,8 +29,8 @@ interface InstagramFeedEditorProps {
 }
 
 export default function InstagramFeedEditor({ adminToken }: InstagramFeedEditorProps) {
-  const [images, setImages] = useState<string[]>([...DEFAULT_INSTAGRAM_IMAGES]);
-  const [drafts, setDrafts] = useState<string[]>([...DEFAULT_INSTAGRAM_IMAGES]);
+  const [images, setImages] = useState<string[]>(() => normalizeImages([]));
+  const [drafts, setDrafts] = useState<string[]>(() => normalizeImages([]));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
@@ -70,8 +66,7 @@ export default function InstagramFeedEditor({ adminToken }: InstagramFeedEditorP
   }, []);
 
   const commitDraft = (index: number) => {
-    const value = drafts[index]?.trim();
-    if (!value) return;
+    const value = drafts[index]?.trim() ?? '';
 
     setImages((prev) => prev.map((image, i) => (i === index ? value : image)));
     setDrafts((prev) => prev.map((draft, i) => (i === index ? value : draft)));
@@ -99,7 +94,13 @@ export default function InstagramFeedEditor({ adminToken }: InstagramFeedEditorP
         headers: { Authorization: `Bearer ${adminToken}` },
         body: form,
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(text || `Server error (${res.status})`);
+      }
 
       if (res.ok && data.url) {
         setImages((prev) => prev.map((image, i) => (i === index ? data.url : image)));
@@ -108,8 +109,11 @@ export default function InstagramFeedEditor({ adminToken }: InstagramFeedEditorP
       } else {
         setMessage({ type: 'error', text: data.error || 'Upload failed.' });
       }
-    } catch {
-      setMessage({ type: 'error', text: 'Network error during upload.' });
+    } catch (error: any) {
+      setMessage({
+        type: 'error',
+        text: error?.message || 'Network error during upload.',
+      });
     } finally {
       setUploadingIndex(null);
     }
@@ -131,22 +135,17 @@ export default function InstagramFeedEditor({ adminToken }: InstagramFeedEditorP
     });
   };
 
-  const restoreDefaults = () => {
-    const defaults = [...DEFAULT_INSTAGRAM_IMAGES];
-    setImages(defaults);
-    setDrafts(defaults);
-    setMessage({ type: 'success', text: 'Default images restored. Save changes to publish.' });
-  };
-
   const handleSave = async () => {
-    const resolved = images.map((image, index) => drafts[index]?.trim() || image);
+    const resolved = images.map((image, index) => drafts[index]?.trim() ?? image);
 
     if (
       resolved.length !== SLOT_COUNT ||
-      resolved.some((image) => !image) ||
-      resolved.some((image) => !(image.startsWith('/') || /^https?:\/\//i.test(image)))
+      resolved.some((image) => image && !(image.startsWith('/') || /^https?:\/\//i.test(image)))
     ) {
-      setMessage({ type: 'error', text: 'All 6 slots need a valid image path or URL.' });
+      setMessage({
+        type: 'error',
+        text: 'Only valid image paths or URLs are allowed.',
+      });
       return;
     }
 
@@ -162,7 +161,13 @@ export default function InstagramFeedEditor({ adminToken }: InstagramFeedEditorP
         },
         body: JSON.stringify({ images: resolved }),
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(text || `Server error (${res.status})`);
+      }
 
       if (res.ok) {
         setImages(resolved);
@@ -171,8 +176,11 @@ export default function InstagramFeedEditor({ adminToken }: InstagramFeedEditorP
       } else {
         setMessage({ type: 'error', text: data.error || 'Failed to update images.' });
       }
-    } catch {
-      setMessage({ type: 'error', text: 'Network error while saving changes.' });
+    } catch (error: any) {
+      setMessage({
+        type: 'error',
+        text: error?.message || 'Network error while saving changes.',
+      });
     } finally {
       setSaving(false);
     }
@@ -189,8 +197,8 @@ export default function InstagramFeedEditor({ adminToken }: InstagramFeedEditorP
           </div>
           <h1 className="text-2xl font-serif font-bold text-brand-charcoal">Instagram Feed</h1>
           <p className="text-xs text-gray-500 mt-1">
-            Replace the 6 images shown in the homepage Instagram strip. Upload new images, paste
-            paths/URLs, or reorder the slots.
+            Replace the {SLOT_COUNT} images shown in the homepage Instagram strip. Upload new images,
+            paste paths/URLs, or reorder the slots.
           </p>
         </div>
         <Link
@@ -210,31 +218,22 @@ export default function InstagramFeedEditor({ adminToken }: InstagramFeedEditorP
         </div>
       ) : (
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 space-y-5">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-xl bg-pink-50 text-pink-700 flex items-center justify-center">
                 <InstagramIcon className="w-5 h-5" />
               </div>
               <div>
                 <h2 className="text-sm font-bold text-brand-charcoal">Homepage Strip Images</h2>
                 <p className="text-[11px] text-gray-500">
-                  Exactly 6 images. Square or landscape photos work best.
+                  Up to {SLOT_COUNT} images. Square or landscape photos work best.
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={restoreDefaults}
-              className="px-3.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl flex items-center gap-1.5"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Reset Defaults
-            </button>
-          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {images.map((image, index) => (
               <div
-                key={index}
+                key={`${index}-${image}`}
                 className="rounded-2xl border border-gray-200 bg-gray-50 p-3 space-y-2"
               >
                 <div className="relative h-36 rounded-xl overflow-hidden bg-white border border-gray-200">
@@ -280,6 +279,7 @@ export default function InstagramFeedEditor({ adminToken }: InstagramFeedEditorP
                   <label
                     className="px-2.5 py-2 bg-brand-charcoal hover:bg-black text-white rounded-lg cursor-pointer flex items-center justify-center"
                     title="Upload replacement image"
+                    aria-label={`Upload replacement image for slot ${index + 1}`}
                   >
                     {uploadingIndex === index ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />

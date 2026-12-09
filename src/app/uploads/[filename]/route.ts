@@ -1,17 +1,18 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { getUploadsDir } from '@/lib/uploadPaths';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: { params: Promise<{ filename: string }> }
 ) {
   try {
     const { filename } = await params;
     const safeFilename = path.basename(filename);
-    const filePath = path.join(process.cwd(), 'public', 'uploads', safeFilename);
+    const filePath = path.join(getUploadsDir(), safeFilename);
 
     let buffer: Buffer | null = null;
     const ext = path.extname(safeFilename).toLowerCase();
@@ -28,18 +29,16 @@ export async function GET(
 
     if (fs.existsSync(filePath)) {
       buffer = await fs.promises.readFile(filePath);
-    } else if (process.env.NODE_ENV !== 'production') {
+    } else if (process.env.NODE_ENV !== 'production' && process.env.SITE_URL) {
       try {
-        const prodUrl = `https://www.tumanza.com/uploads/${safeFilename}`;
+        const siteUrl = process.env.SITE_URL.replace(/\/+$/, '');
+        const prodUrl = `${siteUrl}/uploads/${safeFilename}`;
         const res = await fetch(prodUrl);
         const contentTypeHeader = res.headers.get('content-type') || '';
         if (res.ok && !contentTypeHeader.includes('text/html')) {
           const arrayBuf = await res.arrayBuffer();
           buffer = Buffer.from(arrayBuf);
-          const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-          if (!fs.existsSync(uploadsDir)) {
-            fs.mkdirSync(uploadsDir, { recursive: true });
-          }
+          await fs.promises.mkdir(getUploadsDir(), { recursive: true });
           await fs.promises.writeFile(filePath, buffer);
         }
       } catch (fetchErr) {

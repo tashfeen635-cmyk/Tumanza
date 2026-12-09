@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { Setting } from '@/models';
+import { Setting, Token } from '@/models';
 import {
   requireAdmin,
   hashPassword,
   verifyAdminPassword,
   getAdminUsername,
+  getStoredAdminCredentials,
   ADMIN_CREDENTIALS_KEY,
 } from '@/lib/auth';
 
@@ -53,7 +54,7 @@ export async function PUT(request: Request) {
         { status: 400 }
       );
     }
-    if (newPassword.length < 6) {
+    if (newPassword && newPassword.length < 6) {
       return NextResponse.json(
         { error: 'New password must be at least 6 characters' },
         { status: 400 }
@@ -71,7 +72,12 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: 'Current password is incorrect' }, { status: 401 });
     }
 
-    const { hash, salt } = await hashPassword(newPassword);
+    const stored = await getStoredAdminCredentials();
+    const { hash, salt } = newPassword
+      ? await hashPassword(newPassword)
+      : stored
+        ? { hash: stored.passwordHash, salt: stored.salt }
+        : await hashPassword(process.env.ADMIN_PASSWORD || '');
 
     await connectDB();
     await Setting.updateOne(
@@ -89,8 +95,10 @@ export async function PUT(request: Request) {
       { upsert: true }
     );
 
+    await Token.deleteMany({});
+
     return NextResponse.json({
-      message: 'Admin credentials updated successfully',
+      message: 'Admin credentials updated successfully. Please sign in again.',
       username: newUsername,
     });
   } catch (err: any) {

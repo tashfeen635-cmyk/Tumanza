@@ -47,6 +47,11 @@ export default function Header() {
                 </Link>
               </li>
               <li>
+                <Link href="/blog" className={pathname === '/blog' ? 'active' : ''}>
+                  JOURNAL
+                </Link>
+              </li>
+              <li>
                 <Link href="/contact" className={pathname === '/contact' ? 'active' : ''}>
                   CONTACT
                 </Link>
@@ -57,7 +62,7 @@ export default function Header() {
           {/* Center Logo */}
           <div className="header-center">
             <Link href="/" className="site-logo inline-block">
-              <Image src="/img/tumanza-logo.png" alt="Tumanza" width={210} height={70} priority className="h-[50px] md:h-[70px] w-auto object-contain" />
+              <Image src="/img/tumanza-logo.webp" alt="Tumanza" width={193} height={35} priority className="h-[35px] w-[193px] object-contain" />
             </Link>
           </div>
 
@@ -115,6 +120,11 @@ export default function Header() {
             <li>
               <Link href="/about" onClick={() => setMobileMenuOpen(false)}>
                 ABOUT
+              </Link>
+            </li>
+            <li>
+              <Link href="/blog" onClick={() => setMobileMenuOpen(false)}>
+                JOURNAL
               </Link>
             </li>
             <li>

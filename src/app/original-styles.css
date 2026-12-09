@@ -155,7 +155,7 @@ header {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  height: 90px;
+  height: 58px;
   gap: 40px;
 }
 
@@ -185,8 +185,9 @@ header {
 }
 
 .site-logo img {
-  height: 70px;
-  width: auto;
+  height: 35px;
+  width: 193px;
+  object-fit: contain;
   display: block;
 }
 
@@ -801,7 +802,7 @@ header {
 
 /* ========== HERO SECTION ========== */
 .hero {
-  position: relative;
+  
   margin-top: 90px;
   min-height: 90vh;
   background-color: #3f1520;
@@ -1201,7 +1202,7 @@ header {
     padding: 0 20px;
   }
   .site-logo img {
-    height: 60px;
+    height: 35px;
   }
   .special-product-inner {
     flex-direction: column;
@@ -1303,7 +1304,7 @@ header {
     height: 65px;
   }
   .site-logo img {
-    height: 50px;
+    height: 35px;
   }
   .hero {
     margin-top: 65px;

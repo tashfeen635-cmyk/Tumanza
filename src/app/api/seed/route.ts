@@ -18,6 +18,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
 
+    const body = await request.json().catch(() => ({}));
+    if (process.env.NODE_ENV === 'production' && body.confirm !== true) {
+      return NextResponse.json(
+        { error: 'Seeding requires explicit confirmation' },
+        { status: 400 }
+      );
+    }
+
     await connectDB();
     const [pc, oc, sc, rc] = await Promise.all([
       Product.countDocuments(),

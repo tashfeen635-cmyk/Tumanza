@@ -17,27 +17,34 @@ function isValidSubscription(value: any): boolean {
   );
 }
 
+function serverError(label: string, err: unknown) {
+  console.error(label, err);
+  return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+}
+
 export async function GET(request: Request) {
-  const isAdmin = await requireAdmin(request);
-  if (!isAdmin) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-  }
+  try {
+    if (!(await requireAdmin(request))) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
 
-  const publicKey = getVapidPublicKey();
-  if (!publicKey) {
-    return NextResponse.json({ error: 'Push notifications are not configured' }, { status: 503 });
-  }
+    const publicKey = getVapidPublicKey();
+    if (!publicKey) {
+      return NextResponse.json({ error: 'Push notifications are not configured' }, { status: 503 });
+    }
 
-  return NextResponse.json({ publicKey });
+    return NextResponse.json({ publicKey });
+  } catch (err) {
+    return serverError('Push key error:', err);
+  }
 }
 
 export async function POST(request: Request) {
-  const isAdmin = await requireAdmin(request);
-  if (!isAdmin) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-  }
-
   try {
+    if (!(await requireAdmin(request))) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
     const body = await request.json();
     if (!isValidSubscription(body)) {
       return NextResponse.json({ error: 'Invalid push subscription' }, { status: 400 });
@@ -56,19 +63,17 @@ export async function POST(request: Request) {
     );
 
     return NextResponse.json({ message: 'Subscribed to push notifications' }, { status: 201 });
-  } catch (err: any) {
-    console.error('Push subscribe error:', err);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  } catch (err) {
+    return serverError('Push subscribe error:', err);
   }
 }
 
 export async function DELETE(request: Request) {
-  const isAdmin = await requireAdmin(request);
-  if (!isAdmin) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-  }
-
   try {
+    if (!(await requireAdmin(request))) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
     const body = await request.json().catch(() => ({}));
     const endpoint = cleanStr(body && body.endpoint, 2000);
     if (!endpoint) {
@@ -78,8 +83,7 @@ export async function DELETE(request: Request) {
     await connectDB();
     await PushSubscription.deleteOne({ endpoint });
     return NextResponse.json({ message: 'Unsubscribed from push notifications' });
-  } catch (err: any) {
-    console.error('Push unsubscribe error:', err);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  } catch (err) {
+    return serverError('Push unsubscribe error:', err);
   }
 }

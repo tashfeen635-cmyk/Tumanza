@@ -4,6 +4,8 @@ import { Subscriber } from '@/models';
 import { requireAdmin, cleanStr, isValidEmail } from '@/lib/auth';
 import { sendWelcomeEmail } from '@/lib/email';
 import { sendAdminPush } from '@/lib/push';
+import { getClientIp } from '@/lib/clientIp';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 export async function GET(request: Request) {
   try {
@@ -23,6 +25,14 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const limit = await checkRateLimit(`subscriber:${getClientIp(request)}`, 5, 60 * 60 * 1000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many subscription attempts. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } }
+      );
+    }
+
     await connectDB();
     const body = await request.json();
     const email = cleanStr(body.email, 200).toLowerCase();
@@ -51,6 +61,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ message: 'Subscribed successfully' }, { status: 201 });
   } catch (err: any) {
+    if (err?.code === 11000) {
+      return NextResponse.json({ error: 'Already subscribed' }, { status: 409 });
+    }
     console.error('Create subscriber error:', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }

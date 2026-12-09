@@ -5,6 +5,8 @@ import { absoluteUrl } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
+import { articles } from '@/lib/blog';
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
@@ -33,7 +35,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'monthly',
       priority: 0.7,
     },
+    {
+      url: absoluteUrl('/blog'),
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.6,
+    },
   ];
+
+  let blogRoutes: MetadataRoute.Sitemap = articles.map(a => ({
+    url: absoluteUrl(`/blog/${a.slug}`),
+    lastModified: new Date(a.updatedAt),
+    changeFrequency: 'monthly',
+    priority: 0.5,
+  }));
 
   let productRoutes: MetadataRoute.Sitemap = [];
   try {
@@ -56,5 +71,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error('Sitemap product fetch failed:', err);
   }
 
-  return [...staticRoutes, ...productRoutes];
+  return [...staticRoutes, ...blogRoutes, ...productRoutes];
 }

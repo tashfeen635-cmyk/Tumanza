@@ -6,9 +6,9 @@ import { useStore } from '@/context/StoreContext';
 import { ProductItem } from '@/lib/types';
 import { resolveProductImage } from '@/lib/seo';
 
-interface SignatureConfig {
+export interface SignatureConfig {
   _id: string;
-  productId: string;
+  productId?: string;
   enabled: boolean;
   published: boolean;
   sectionHeading: string;
@@ -26,12 +26,15 @@ interface SignatureConfig {
   product?: ProductItem;
 }
 
-export default function SignatureProductSection() {
-  const { allProducts, openOrderPopup } = useStore();
-  
+interface SignatureProductSectionProps {
+  initialConfig?: SignatureConfig | null;
+}
+
+export default function SignatureProductSection({ initialConfig = null }: SignatureProductSectionProps) {
+  const { openOrderPopup } = useStore();
+
   // ALL HOOKS MUST BE CALLED UNCONDITIONALLY AT THE TOP
-  const [config, setConfig] = useState<SignatureConfig | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [config, setConfig] = useState<SignatureConfig | null>(initialConfig);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
   useEffect(() => {
@@ -40,22 +43,14 @@ export default function SignatureProductSection() {
       .then((data) => {
         if (data) setConfig(data);
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch(() => {});
   }, []);
 
-  // Fallback product if API fails or hasn't loaded yet
-  const fallbackProduct = allProducts.find(
-    (p) => p.name.toLowerCase().includes('shilajit')
-  ) || allProducts[0];
-
-  const product = config?.product || fallbackProduct;
-
   // Conditional returns MUST happen AFTER all hooks
-  if (!product) return null;
-  if (config && (!config.enabled || !config.published)) {
-    return null;
-  }
+  if (!config || !config.product) return null;
+  if (!config.enabled || !config.published) return null;
+
+  const product = config.product;
 
   const mainImg = resolveProductImage(product);
   const rawImages = [
@@ -165,7 +160,6 @@ export default function SignatureProductSection() {
                     alt={product.name}
                     fill
                     sizes="(max-width: 768px) 100vw, 50vw"
-                    priority
                     className="object-contain transition-all duration-500 hover:scale-105"
                   />
                 </div>

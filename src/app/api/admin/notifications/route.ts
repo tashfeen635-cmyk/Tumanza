@@ -77,7 +77,7 @@ export async function GET(request: Request) {
 
     for (const review of reviews as any[]) {
       const productName = review.productId?.name || 'a product';
-      const userName = review.userId?.name || 'A customer';
+      const userName = review.userName || review.userId?.name || 'A customer';
       const comment = String(review.comment || '').replace(/\s+/g, ' ').trim();
       let message = `${userName} rated ${productName} ${review.rating}★`;
       if (comment) {

@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { escapeHtml } from './auth';
+import { CONTACT_INFO } from './constants';
 
 const smtpPort = Number(process.env.EMAIL_PORT) || 465;
 
@@ -95,7 +96,7 @@ export async function sendOrderConfirmationEmail(toEmail: string, order: any) {
 
       <p style="color:#8B9A46;font-weight:600;font-size:15px;text-align:center;margin:20px 0">&mdash; The Tumanza Team</p>
       <hr style="border:none;border-top:1px solid #eadaad;margin:25px 0">
-      <p style="color:#999;font-size:11px;text-align:center">Tumanza &mdash; Nature's Finest Organic Nuts, Herbs &amp; Superfoods<br>Sent from info@tumanza.com</p>
+      <p style="color:#999;font-size:11px;text-align:center">Tumanza &mdash; Nature's Finest Organic Nuts, Herbs &amp; Superfoods<br>Sent from ${CONTACT_INFO.email}</p>
     </div>`,
   };
 
@@ -176,7 +177,7 @@ export async function sendWelcomeEmail(toEmail: string) {
       <p style="color:#5d5b5b;font-size:15px;line-height:1.8">Stay healthy, stay natural!</p>
       <p style="color:#8B9A46;font-weight:600;font-size:16px;margin-top:20px">&mdash; The Tumanza Team</p>
       <hr style="border:none;border-top:1px solid #eadaad;margin:25px 0">
-      <p style="color:#999;font-size:12px;text-align:center">Tumanza &mdash; Nature's Finest Organic Nuts, Herbs &amp; Superfoods<br>Sent from info@tumanza.com</p>
+      <p style="color:#999;font-size:12px;text-align:center">Tumanza &mdash; Nature's Finest Organic Nuts, Herbs &amp; Superfoods<br>Sent from ${CONTACT_INFO.email}</p>
     </div>`,
   };
 

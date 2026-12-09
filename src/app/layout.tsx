@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Marcellus, Open_Sans } from 'next/font/google';
 import dynamic from 'next/dynamic';
 import './globals.css';
+import './original-styles.css';
 import { StoreProvider } from '@/context/StoreContext';
 import { Header, Footer } from '@/components';
 import JsonLd from '@/components/seo/JsonLd';

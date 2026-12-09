@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import '@/app/admin.css';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useModalAccessibility } from '@/lib/useModalAccessibility';
 import {
   Store,
   Award,
@@ -99,46 +100,63 @@ export default function SignatureProductEditor({ adminToken }: SignatureProductE
   const [newHighlightTitle, setNewHighlightTitle] = useState('');
   const [newHighlightSub, setNewHighlightSub] = useState('');
 
+  const successTimer = useRef<number | null>(null);
+  const editModalRef = useRef<HTMLDivElement>(null);
+
+  useModalAccessibility(activeModal === 'edit', () => setActiveModal('none'), editModalRef);
+
+  const showSuccess = () => {
+    setSaveSuccess(true);
+    if (successTimer.current) window.clearTimeout(successTimer.current);
+    successTimer.current = window.setTimeout(() => setSaveSuccess(false), 3000);
+  };
+
   useEffect(() => {
     fetchData();
+    return () => {
+      if (successTimer.current) window.clearTimeout(successTimer.current);
+    };
   }, []);
 
   const fetchData = async () => {
     setLoading(true);
+    setErrorMsg('');
     try {
       const res = await fetch('/api/signature-product', { cache: 'no-store' });
-      if (res.ok) {
-        const sigData = await res.json();
-        setConfig(sigData);
-        setFormData({
-          name: sigData.mainHeading || 'Tumanza Pure Shilajit Gold Resin',
-          urduName: sigData.urduName || 'خالص سلاجیت گولڈ',
-          category: sigData.category || 'Signature Product',
-          price: sigData.price ?? 59.0,
-          oldPrice: sigData.oldPrice ?? 89.0,
-          stock: sigData.stock || 'In Stock',
-          image: sigData.images?.[0] || '/images/shilajit.png',
-          images: Array.isArray(sigData.images) && sigData.images.length > 0 ? sigData.images : ['/images/shilajit.png'],
-          badge: sigData.badge || 'SIGNATURE GOLD',
-          sectionHeading: sigData.sectionHeading || 'OUR SIGNATURE PRODUCT',
-          mainHeading: sigData.mainHeading || 'Tumanza Shilajit Gold',
-          tagline: sigData.tagline || 'Pure Power from Gilgit-Baltistan',
-          description: sigData.description || '',
-          highlights: Array.isArray(sigData.highlights) && sigData.highlights.length > 0 ? sigData.highlights : [
-            { title: '84+ Minerals', subtitle: 'Fulvic & Humic Acid' },
-            { title: 'Stamina & Energy', subtitle: 'Natural Cellular Vitality' },
-            { title: 'Gilgit Harvest', subtitle: 'Authentic High-Altitude' },
-            { title: 'Lab Tested Purity', subtitle: '100% Certified Safe' },
-          ],
-          showRatings: sigData.showRatings ?? true,
-          orderButtonText: sigData.orderButtonText || 'Order Now',
-          shippingText: sigData.shippingText || 'Free Nationwide Shipping',
-          paymentText: sigData.paymentText || 'Secure Payment COD Available',
-          returnText: sigData.returnText || '100% Authentic Guaranteed',
-          enabled: sigData.enabled ?? true,
-          published: sigData.published ?? true,
-        });
+      if (!res.ok) {
+        setErrorMsg('Failed to load signature product data. Please retry.');
+        return;
       }
+      const sigData = await res.json();
+      setConfig(sigData);
+      setFormData({
+        name: sigData.mainHeading || 'Tumanza Pure Shilajit Gold Resin',
+        urduName: sigData.urduName || 'خالص سلاجیت گولڈ',
+        category: sigData.category || 'Signature Product',
+        price: sigData.price ?? 59.0,
+        oldPrice: sigData.oldPrice ?? 89.0,
+        stock: sigData.stock || 'In Stock',
+        image: sigData.images?.[0] || '/images/shilajit.png',
+        images: Array.isArray(sigData.images) && sigData.images.length > 0 ? sigData.images : ['/images/shilajit.png'],
+        badge: sigData.badge || 'SIGNATURE GOLD',
+        sectionHeading: sigData.sectionHeading || 'OUR SIGNATURE PRODUCT',
+        mainHeading: sigData.mainHeading || 'Tumanza Shilajit Gold',
+        tagline: sigData.tagline || 'Pure Power from Gilgit-Baltistan',
+        description: sigData.description || '',
+        highlights: Array.isArray(sigData.highlights) && sigData.highlights.length > 0 ? sigData.highlights : [
+          { title: '84+ Minerals', subtitle: 'Fulvic & Humic Acid' },
+          { title: 'Stamina & Energy', subtitle: 'Natural Cellular Vitality' },
+          { title: 'Gilgit Harvest', subtitle: 'Authentic High-Altitude' },
+          { title: 'Lab Tested Purity', subtitle: '100% Certified Safe' },
+        ],
+        showRatings: sigData.showRatings ?? true,
+        orderButtonText: sigData.orderButtonText || 'Order Now',
+        shippingText: sigData.shippingText || 'Free Nationwide Shipping',
+        paymentText: sigData.paymentText || 'Secure Payment COD Available',
+        returnText: sigData.returnText || '100% Authentic Guaranteed',
+        enabled: sigData.enabled ?? true,
+        published: sigData.published ?? true,
+      });
     } catch (e) {
       console.error('Failed to load signature data:', e);
       setErrorMsg('Failed to load data from server.');
@@ -156,6 +174,11 @@ export default function SignatureProductEditor({ adminToken }: SignatureProductE
       return;
     }
 
+    if (file.size > 4 * 1024 * 1024) {
+      alert('Image file size must be less than 4MB');
+      return;
+    }
+
     setUploading(true);
     const uploadForm = new FormData();
     uploadForm.append('file', file);
@@ -166,7 +189,13 @@ export default function SignatureProductEditor({ adminToken }: SignatureProductE
         headers: { Authorization: `Bearer ${adminToken}` },
         body: uploadForm,
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(text || `Server error (${res.status})`);
+      }
       if (res.ok && data.url) {
         setFormData((prev) => ({
           ...prev,
@@ -176,8 +205,8 @@ export default function SignatureProductEditor({ adminToken }: SignatureProductE
       } else {
         alert(data.error || 'Upload failed');
       }
-    } catch {
-      alert('Network error during upload');
+    } catch (err: any) {
+      alert(err?.message || 'Network error during upload');
     } finally {
       setUploading(false);
       e.target.value = '';
@@ -202,8 +231,7 @@ export default function SignatureProductEditor({ adminToken }: SignatureProductE
       if (res.ok) {
         setActiveModal('none');
         await fetchData();
-        setSaveSuccess(true);
-        setTimeout(() => setSaveSuccess(false), 4000);
+        showSuccess();
       } else {
         const data = await res.json();
         alert(data.error || 'Failed to update signature product');
@@ -229,8 +257,10 @@ export default function SignatureProductEditor({ adminToken }: SignatureProductE
       });
       if (res.ok) {
         setConfig((prev) => (prev ? { ...prev, published: newPublished } : null));
-        setSaveSuccess(true);
-        setTimeout(() => setSaveSuccess(false), 3000);
+        showSuccess();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Failed to update status');
       }
     } catch {
       alert('Failed to update status');
@@ -265,6 +295,15 @@ export default function SignatureProductEditor({ adminToken }: SignatureProductE
               </Link>
             </div>
           </div>
+
+          {errorMsg && (
+            <div className="rounded-xl bg-red-50 border border-red-200 p-4 flex items-center justify-between gap-3 text-xs text-red-700">
+              <span>{errorMsg}</span>
+              <button onClick={fetchData} className="font-bold underline">
+                Retry
+              </button>
+            </div>
+          )}
 
           {loading ? (
             <div className="text-center py-20">
@@ -316,6 +355,7 @@ export default function SignatureProductEditor({ adminToken }: SignatureProductE
                     </button>
                     <button
                       type="button"
+                      disabled={Boolean(errorMsg)}
                       onClick={() => {
                         if (config) {
                           setFormData({
@@ -344,7 +384,7 @@ export default function SignatureProductEditor({ adminToken }: SignatureProductE
                         }
                         setActiveModal('edit');
                       }}
-                      className="px-5 py-2.5 bg-brand-charcoal hover:bg-black text-white text-xs font-bold rounded-xl shadow transition-all flex items-center gap-1.5"
+                      className="px-5 py-2.5 bg-brand-charcoal hover:bg-black text-white text-xs font-bold rounded-xl shadow transition-all flex items-center gap-1.5 disabled:opacity-50"
                     >
                       <Edit3 className="w-3.5 h-3.5" /> Edit Signature Product
                     </button>
@@ -408,7 +448,8 @@ export default function SignatureProductEditor({ adminToken }: SignatureProductE
 
           {saveSuccess && (
             <div className="fixed bottom-6 right-6 z-50 p-4 bg-emerald-600 text-white text-xs font-bold rounded-2xl shadow-2xl flex items-center gap-2">
-              <Check className="w-4 h-4" /> Signature Product successfully updated &amp; published live!
+              <Check className="w-4 h-4" /> Signature Product{' '}
+              {config?.published ? 'updated & published live!' : 'saved as draft.'}
             </div>
           )}
 
@@ -417,9 +458,17 @@ export default function SignatureProductEditor({ adminToken }: SignatureProductE
       {/* Edit Modal */}
       {activeModal === 'edit' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-8 shadow-2xl relative max-h-[92vh] overflow-y-auto">
+          <div
+            ref={editModalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Edit Signature Product"
+            className="bg-white rounded-3xl max-w-2xl w-full p-8 shadow-2xl relative max-h-[92vh] overflow-y-auto"
+          >
             <button
+              type="button"
               onClick={() => setActiveModal('none')}
+              aria-label="Close signature product editor"
               className="absolute top-6 right-6 p-2 text-gray-400 hover:text-black rounded-full"
             >
               <X className="w-5 h-5" />
