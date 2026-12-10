@@ -182,7 +182,7 @@ export default function ProductDetailClient({ product }: Props) {
                   <span className="px-4 py-2 font-bold text-gray-800 text-sm">{quantity}</span>
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => q + 1)}
+                    onClick={() => setQuantity((q) => Math.min(100, q + 1))}
                     className="px-3.5 py-2 text-gray-600 hover:bg-gray-100 font-bold transition-colors"
                   >
                     +
@@ -190,10 +190,22 @@ export default function ProductDetailClient({ product }: Props) {
                 </div>
               </div>
 
+              <div className="flex items-center justify-between rounded-xl bg-[#fbf7f1] border border-[#eadaad]/50 px-4 py-3">
+                <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+                  Total{' '}
+                  <span className="font-normal normal-case text-gray-500">
+                    ({quantity} &times; Rs.{product.price.toFixed(2)})
+                  </span>
+                </span>
+                <span className="text-lg font-bold text-[#541d2b]">
+                  Rs.{(product.price * quantity).toFixed(2)}
+                </span>
+              </div>
+
               <div className="flex flex-col sm:flex-row gap-3">
                 <button
                   type="button"
-                  onClick={() => openOrderPopup(product)}
+                  onClick={() => openOrderPopup(product, quantity)}
                   className="flex-1 bg-[#541d2b] hover:bg-[#3f1520] text-[#dfceae] font-bold py-4 px-6 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 text-sm tracking-wider uppercase"
                 >
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

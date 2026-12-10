@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useStore } from '@/context/StoreContext';
 
 export default function OrderPopup() {
-  const { orderProduct, closeOrderPopup } = useStore();
+  const { orderProduct, orderQuantity, closeOrderPopup } = useStore();
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -17,6 +17,11 @@ export default function OrderPopup() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [orderSuccess, setOrderSuccess] = useState<{ orderId: string } | null>(null);
+  const [quantity, setQuantity] = useState(1);
+
+  useEffect(() => {
+    if (orderProduct) setQuantity(orderQuantity);
+  }, [orderProduct, orderQuantity]);
 
   if (!orderProduct) return null;
 
@@ -48,7 +53,7 @@ export default function OrderPopup() {
         {
           productId: orderProduct._id,
           name: orderProduct.name,
-          qty: 1,
+          qty: quantity,
           price: orderProduct.price,
         },
       ],
@@ -77,6 +82,7 @@ export default function OrderPopup() {
   const handleClose = () => {
     setOrderSuccess(null);
     setErrorMsg('');
+    setQuantity(1);
     closeOrderPopup();
   };
 
@@ -120,9 +126,37 @@ export default function OrderPopup() {
           <>
             <h3 className="order-popup-title">Place Your Order</h3>
             <p className="order-popup-product" id="orderProductName">
-              {orderProduct.name} &mdash; Rs.{orderProduct.price.toFixed(2)}
+              {orderProduct.name} &mdash; Rs.{orderProduct.price.toFixed(2)} each
             </p>
             <form id="orderForm" onSubmit={handleSubmit}>
+              <div className="order-form-group">
+                <label>Quantity</label>
+                <div className="flex items-center gap-3">
+                  <div className="inline-flex items-center overflow-hidden rounded-lg border border-gray-300 bg-white">
+                    <button
+                      type="button"
+                      aria-label="Decrease quantity"
+                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                      className="px-3 py-2 font-bold text-gray-600 transition-colors hover:bg-gray-100"
+                    >
+                      -
+                    </button>
+                    <span className="w-10 py-2 text-center text-sm font-bold text-gray-800">{quantity}</span>
+                    <button
+                      type="button"
+                      aria-label="Increase quantity"
+                      onClick={() => setQuantity((q) => Math.min(100, q + 1))}
+                      className="px-3 py-2 font-bold text-gray-600 transition-colors hover:bg-gray-100"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <span className="ml-auto text-sm font-bold text-[#541d2b]">
+                    Total: Rs.{(orderProduct.price * quantity).toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
               <div className="order-form-row">
                 <div className="order-form-group">
                   <label htmlFor="orderFirstName">First Name *</label>

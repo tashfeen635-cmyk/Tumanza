@@ -9,12 +9,13 @@ interface StoreContextType {
   collectionCategories: string[];
   selectedProduct: ProductItem | null;
   orderProduct: ProductItem | null;
+  orderQuantity: number;
   activePolicy: string | null;
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
   openProductModal: (product: ProductItem) => void;
   closeProductModal: () => void;
-  openOrderPopup: (product?: ProductItem) => void;
+  openOrderPopup: (product?: ProductItem, quantity?: number) => void;
   closeOrderPopup: () => void;
   openPolicyModal: (policy: string) => void;
   closePolicyModal: () => void;
@@ -33,6 +34,7 @@ export const StoreProvider = ({ children, initialProducts = [] }: { children: Re
   const [collectionCategories, setCollectionCategories] = useState<string[]>(DEFAULT_CATEGORIES);
   const [selectedProduct, setSelectedProduct] = useState<ProductItem | null>(null);
   const [orderProduct, setOrderProduct] = useState<ProductItem | null>(null);
+  const [orderQuantity, setOrderQuantity] = useState(1);
   const [activePolicy, setActivePolicy] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const seededRef = useRef(false);
@@ -116,16 +118,17 @@ export const StoreProvider = ({ children, initialProducts = [] }: { children: Re
     setSelectedProduct(null);
   };
 
-  const openOrderPopup = (product?: ProductItem) => {
-    if (product) {
-      setOrderProduct(product);
-    } else if (selectedProduct) {
-      setOrderProduct(selectedProduct);
-    }
+  const openOrderPopup = (product?: ProductItem, quantity = 1) => {
+    const target = product || selectedProduct;
+    if (!target) return;
+    const safeQuantity = Math.min(100, Math.max(1, Math.floor(quantity) || 1));
+    setOrderProduct(target);
+    setOrderQuantity(safeQuantity);
   };
 
   const closeOrderPopup = () => {
     setOrderProduct(null);
+    setOrderQuantity(1);
   };
 
   const openPolicyModal = (policy: string) => {
@@ -144,6 +147,7 @@ export const StoreProvider = ({ children, initialProducts = [] }: { children: Re
         collectionCategories,
         selectedProduct,
         orderProduct,
+        orderQuantity,
         activePolicy,
         searchOpen,
         setSearchOpen,
