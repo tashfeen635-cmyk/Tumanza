@@ -611,6 +611,27 @@ export default function AdminPage() {
     }
   };
 
+  // DELETE ORDER
+  const handleDeleteOrder = async (id: string) => {
+    if (
+      !adminToken ||
+      !confirm('Are you sure you want to delete this order? This action cannot be undone.')
+    )
+      return;
+    try {
+      const res = await fetch(`/api/orders/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      if (await handleAdminResponse(res, 'Failed to delete order')) {
+        setOrders((prev) => prev.filter((o) => o._id !== id));
+        setViewingOrder((prev) => (prev?._id === id ? null : prev));
+      }
+    } catch {
+      alert('Failed to delete order.');
+    }
+  };
+
   // DELETE SUBSCRIBER
   const handleDeleteSubscriber = async (id: string) => {
     if (!adminToken || !confirm('Delete subscriber?')) return;
@@ -1178,7 +1199,7 @@ export default function AdminPage() {
                       <th className="p-3">Status</th>
                       <th className="p-3">Date</th>
                       <th className="p-3 text-right">Total</th>
-                      <th className="p-3 text-center">Details</th>
+                      <th className="p-3 text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -1215,13 +1236,22 @@ export default function AdminPage() {
                             Rs.{total.toFixed(2)}
                           </td>
                           <td className="p-3 text-center">
-                            <button
-                              onClick={() => setViewingOrder(ord)}
-                              className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-600"
-                              title="View Order Slip"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                onClick={() => setViewingOrder(ord)}
+                                className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-600"
+                                title="View Order Slip"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteOrder(ord._id)}
+                                className="p-1.5 rounded-lg border border-red-200 text-red-500 hover:bg-red-50 transition-colors"
+                                title="Delete Order"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );

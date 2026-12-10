@@ -31,6 +31,7 @@ interface AdminNotificationsProps {
 }
 
 const SEEN_STORAGE_KEY = 'peaknuts_admin_seen_notifications';
+const SEEN_AT_STORAGE_KEY = 'peaknuts_admin_seen_at';
 const POLL_INTERVAL_MS = 20000;
 const MAX_SEEN = 300;
 const MAX_ITEMS = 30;
@@ -54,24 +55,32 @@ function pushStatusDotClass(state: PushUiState): string {
   return 'bg-gray-300';
 }
 
-function readSeen(): { ids: Set<string>; hasHistory: boolean } {
-  if (typeof window === 'undefined') return { ids: new Set<string>(), hasHistory: false };
+function readSeen(): { ids: Set<string>; hasHistory: boolean; lastSeenAt: number } {
+  if (typeof window === 'undefined') {
+    return { ids: new Set<string>(), hasHistory: false, lastSeenAt: 0 };
+  }
+  let ids = new Set<string>();
+  let lastSeenAt = 0;
   try {
     const raw = window.localStorage.getItem(SEEN_STORAGE_KEY);
-    if (!raw) return { ids: new Set<string>(), hasHistory: false };
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      const ids = new Set<string>(parsed.filter((value) => typeof value === 'string'));
-      return { ids, hasHistory: ids.size > 0 };
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        ids = new Set<string>(parsed.filter((value) => typeof value === 'string'));
+      }
     }
+    const rawAt = window.localStorage.getItem(SEEN_AT_STORAGE_KEY);
+    const parsedAt = rawAt ? Number(rawAt) : 0;
+    if (Number.isFinite(parsedAt)) lastSeenAt = parsedAt;
   } catch {}
-  return { ids: new Set<string>(), hasHistory: false };
+  return { ids, hasHistory: ids.size > 0, lastSeenAt };
 }
 
-function persistSeen(ids: Set<string>) {
+function persistSeen(ids: Set<string>, lastSeenAt: number) {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(SEEN_STORAGE_KEY, JSON.stringify(Array.from(ids).slice(-MAX_SEEN)));
+    window.localStorage.setItem(SEEN_AT_STORAGE_KEY, String(lastSeenAt || 0));
   } catch {}
 }
 
@@ -112,6 +121,7 @@ export default function AdminNotifications({ adminToken, onNavigate, variant = '
 
   const seenRef = useRef<Set<string>>(new Set());
   const hasHistoryRef = useRef(false);
+  const lastSeenAtRef = useRef(0);
   const firstPollRef = useRef(true);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onNavigateRef = useRef(onNavigate);
@@ -131,9 +141,10 @@ export default function AdminNotifications({ adminToken, onNavigate, variant = '
   }, []);
 
   useEffect(() => {
-    const { ids, hasHistory } = readSeen();
+    const { ids, hasHistory, lastSeenAt } = readSeen();
     seenRef.current = ids;
     hasHistoryRef.current = hasHistory;
+    lastSeenAtRef.current = lastSeenAt;
   }, []);
 
   useEffect(() => {
@@ -247,9 +258,18 @@ export default function AdminNotifications({ adminToken, onNavigate, variant = '
       if (incoming.length === 0) return;
 
       const seen = seenRef.current;
-      const fresh = incoming.filter((item) => !seen.has(item.id));
+      const lastSeenAt = lastSeenAtRef.current;
+      let maxCreatedAt = lastSeenAt;
+      const fresh = incoming.filter((item) => {
+        const created = new Date(item.createdAt).getTime();
+        if (!Number.isFinite(created)) return false;
+        if (created > maxCreatedAt) maxCreatedAt = created;
+        // Ignore older records that only re-enter the latest-N window after a delete.
+        return !seen.has(item.id) && created >= lastSeenAt;
+      });
       incoming.forEach((item) => seen.add(item.id));
-      persistSeen(seen);
+      lastSeenAtRef.current = Math.max(lastSeenAt, maxCreatedAt);
+      persistSeen(seen, lastSeenAtRef.current);
 
       const isFirstPoll = firstPollRef.current;
       firstPollRef.current = false;
