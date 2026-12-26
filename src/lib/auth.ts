@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+﻿import crypto from 'crypto';
 import { connectDB } from './db';
 import { Token, Setting } from '@/models';
 
@@ -128,16 +128,43 @@ export function sanitizeProduct(body: any) {
   } else {
     images = [];
   }
+  const costPriceRaw = body.costPrice;
+  const costPriceNum = Number(costPriceRaw);
+  const stockQuantityRaw = body.stockQuantity;
+  const stockQuantityNum = Number(stockQuantityRaw);
+  const lowStockThresholdNum = Number(body.lowStockThreshold);
+  const legacyStock = cleanStr(body.stock, 60) || 'In Stock';
+  const explicitCostKnown = body.costPriceKnown === true;
+  const costPrice =
+    costPriceRaw === null || costPriceRaw === '' || costPriceRaw === undefined
+      ? null
+      : Number.isFinite(costPriceNum) && costPriceNum >= 0
+        ? Math.round((costPriceNum + Number.EPSILON) * 100) / 100
+        : null;
+  const stockQuantity =
+    stockQuantityRaw === null || stockQuantityRaw === '' || stockQuantityRaw === undefined
+      ? null
+      : Number.isFinite(stockQuantityNum)
+        ? Math.max(0, Math.floor(stockQuantityNum))
+        : null;
+
+  // Keep legacy string status in sync when numeric stock is provided.
+  let stock = legacyStock;
+  if (stockQuantity !== null) {
+    const low = Number.isFinite(lowStockThresholdNum) && lowStockThresholdNum >= 0 ? Math.floor(lowStockThresholdNum) : 0;
+    stock = stockQuantity <= 0 ? 'Out of Stock' : stockQuantity <= low ? 'Low Stock' : 'In Stock';
+  }
+
   return {
     name: cleanStr(body.name, 200),
     category: cleanStr(body.category, 120),
-    price: Number.isFinite(price) && price >= 0 ? price : 0,
-    stock: cleanStr(body.stock, 60) || 'In Stock',
+    price: Number.isFinite(price) && price >= 0 ? Math.round((price + Number.EPSILON) * 100) / 100 : 0,
+    stock,
     image: cleanStr(body.image, 1000),
     images,
     section: cleanStr(body.section, 60),
     badge: cleanStr(body.badge, 30),
-    oldPrice: Number.isFinite(oldPrice) && oldPrice >= 0 ? oldPrice : 0,
+    oldPrice: Number.isFinite(oldPrice) && oldPrice >= 0 ? Math.round((oldPrice + Number.EPSILON) * 100) / 100 : 0,
     rating: Number.isFinite(rating) && rating >= 1 && rating <= 5 ? rating : 5,
     description: cleanStr(body.description, 2000),
     urduName: cleanStr(body.urduName, 200),
@@ -146,6 +173,12 @@ export function sanitizeProduct(body: any) {
     benefits: cleanStr(body.benefits, 2000),
     shippingInfo: cleanStr(body.shippingInfo, 2000),
     returnPolicy: cleanStr(body.returnPolicy, 2000),
+    sku: cleanStr(body.sku, 120),
+    costPrice,
+    stockQuantity,
+    lowStockThreshold:
+      Number.isFinite(lowStockThresholdNum) && lowStockThresholdNum >= 0 ? Math.floor(lowStockThresholdNum) : 0,
+    costPriceKnown: explicitCostKnown || costPrice !== null,
   };
 }
 
@@ -172,4 +205,3 @@ export async function requireAdmin(request: Request): Promise<boolean> {
   if (!masterSecret) return false;
   return safeEqual(tokenStr, masterSecret);
 }
-

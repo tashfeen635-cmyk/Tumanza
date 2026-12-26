@@ -1,4 +1,4 @@
-export interface ProductItem {
+﻿export interface ProductItem {
   _id: string;
   name: string;
   category: string;
@@ -19,6 +19,12 @@ export interface ProductItem {
   benefits?: string;
   shippingInfo?: string;
   returnPolicy?: string;
+  // Additive financial/inventory fields
+  sku?: string;
+  costPrice?: number | null;
+  stockQuantity?: number | null;
+  lowStockThreshold?: number;
+  costPriceKnown?: boolean;
 }
 
 export interface OrderItem {
@@ -26,6 +32,10 @@ export interface OrderItem {
   name: string;
   qty: number;
   price: number;
+  unitCost?: number | null;
+  lineRevenue?: number;
+  lineCogs?: number | null;
+  costKnown?: boolean;
 }
 
 export interface OrderRecord {
@@ -37,9 +47,20 @@ export interface OrderRecord {
   phone: string;
   city: string;
   address: string;
-  status: 'Pending' | 'Shipped' | 'Delivered' | string;
+  status: 'Pending' | 'Shipped' | 'Delivered' | 'Cancelled' | string;
   date: string;
   items: OrderItem[];
+  paymentMethod?: string;
+  paymentStatus?: 'Pending' | 'Paid' | 'Failed' | 'Refunded' | 'Partially Refunded';
+  subtotal?: number;
+  shippingFee?: number;
+  discountTotal?: number;
+  total?: number;
+  refundAmount?: number;
+  currency?: string;
+  revenueRecognized?: boolean;
+  inventoryDeducted?: boolean;
+  notes?: string;
 }
 
 export interface ReviewRecord {
@@ -60,4 +81,30 @@ export interface SubscriberRecord {
 export interface RevenueData {
   labels: string[];
   values: number[];
+}
+
+export interface ExpenseRecord {
+  _id: string;
+  title: string;
+  category: string;
+  amount: number;
+  date: string;
+  description?: string;
+  paymentStatus?: 'Paid' | 'Pending';
+  reference?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface InventoryMovementRecord {
+  _id: string;
+  productId: string;
+  type: string;
+  quantityDelta: number;
+  unitCost: number;
+  totalCost: number;
+  referenceType?: string;
+  referenceId?: string;
+  note?: string;
+  createdAt?: string;
 }

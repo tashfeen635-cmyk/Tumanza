@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Order } from '@/models';
 import { requireAdmin } from '@/lib/auth';
+import { getOrderRecognizedRevenue, getOrderRefund, inDateRange, isFullyRefundedOrder, isRevenueEligibleOrder } from '@/lib/finance';
+import { roundMoney } from '@/lib/money';
 
 export async function GET(request: Request) {
   try {
@@ -11,47 +13,65 @@ export async function GET(request: Request) {
     }
 
     await connectDB();
+    const url = new URL(request.url);
+    const from = url.searchParams.get('from') || undefined;
+    const to = url.searchParams.get('to') || undefined;
     const allOrders = await Order.find().sort({ date: -1 }).lean();
+    const scopedOrders = allOrders.filter((o: any) => inDateRange(o.date, { from, to }));
 
     const dailySales: Record<string, number> = {};
     const weeklySales: Record<string, number> = {};
     const monthlySales: Record<string, number> = {};
     const topProducts: Record<string, { name: string; qty: number; revenue: number }> = {};
     let totalRevenue = 0;
-    const statusCounts: Record<string, number> = { Pending: 0, Shipped: 0, Delivered: 0 };
+    const statusCounts: Record<string, number> = { Pending: 0, Processing: 0, Shipped: 0, Delivered: 0, Cancelled: 0 };
 
-    for (let i = 0; i < allOrders.length; i++) {
-      const o = allOrders[i];
-      let orderTotal = 0;
-      for (let j = 0; j < (o.items || []).length; j++) {
-        const lineTotal = o.items[j].qty * o.items[j].price;
-        orderTotal += lineTotal;
+    for (const o of scopedOrders as any[]) {
+      const status = String(o.status || 'Pending');
+      statusCounts[status] = (statusCounts[status] || 0) + 1;
 
-        const pName = o.items[j].name;
-        if (!topProducts[pName]) topProducts[pName] = { name: pName, qty: 0, revenue: 0 };
-        topProducts[pName].qty += o.items[j].qty;
-        topProducts[pName].revenue += lineTotal;
+      // Revenue metrics use finance-safe rules: recognized only for delivered/non-cancelled eligible orders.
+      if (!isRevenueEligibleOrder(o)) continue;
+      const orderTotal = roundMoney(getOrderRecognizedRevenue(o));
+      totalRevenue = roundMoney(totalRevenue + orderTotal);
+
+      if (!isFullyRefundedOrder(o)) {
+        const items = Array.isArray(o.items) ? o.items : [];
+        const linesGross = items.reduce(
+          (sum: number, it: any) => sum + (Number(it.qty) || 0) * (Number(it.price) || 0),
+          0
+        );
+        const refund = getOrderRefund(o);
+        for (const item of items) {
+          const qty = Number(item.qty) || 0;
+          const price = Number(item.price) || 0;
+          const lineGross = qty * price;
+          const lineTotal = roundMoney(linesGross > 0 ? lineGross * Math.max(0, 1 - refund / linesGross) : 0);
+          const pName = String(item.name || 'Unknown Product');
+          if (!topProducts[pName]) topProducts[pName] = { name: pName, qty: 0, revenue: 0 };
+          topProducts[pName].qty += qty;
+          topProducts[pName].revenue = roundMoney(topProducts[pName].revenue + lineTotal);
+        }
       }
-      totalRevenue += orderTotal;
-      statusCounts[o.status] = (statusCounts[o.status] || 0) + 1;
 
-      // Daily
-      dailySales[o.date] = (dailySales[o.date] || 0) + orderTotal;
+      const dateKey = String(o.date || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) continue;
 
-      // Weekly
-      const d = new Date(o.date + 'T00:00:00');
+      dailySales[dateKey] = roundMoney((dailySales[dateKey] || 0) + orderTotal);
+
+      const d = new Date(dateKey + 'T00:00:00Z');
       const weekStart = new Date(d);
-      weekStart.setDate(d.getDate() - d.getDay());
+      const day = weekStart.getUTCDay();
+      weekStart.setUTCDate(weekStart.getUTCDate() - day);
       const weekKey = weekStart.toISOString().slice(0, 10);
-      weeklySales[weekKey] = (weeklySales[weekKey] || 0) + orderTotal;
+      weeklySales[weekKey] = roundMoney((weeklySales[weekKey] || 0) + orderTotal);
 
-      // Monthly
-      const monthKey = o.date.slice(0, 7);
-      monthlySales[monthKey] = (monthlySales[monthKey] || 0) + orderTotal;
+      const monthKey = dateKey.slice(0, 7);
+      monthlySales[monthKey] = roundMoney((monthlySales[monthKey] || 0) + orderTotal);
     }
 
     const topList = Object.values(topProducts)
-      .sort((a, b) => b.revenue - a.revenue)
+      .sort((a, b) => b.revenue - a.revenue || b.qty - a.qty)
       .slice(0, 10);
 
     const dailyArr = Object.keys(dailySales)
@@ -71,12 +91,15 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       totalRevenue,
-      totalOrders: allOrders.length,
+      totalOrders: scopedOrders.length,
+      eligibleRevenueOrders: scopedOrders.filter((o: any) => isRevenueEligibleOrder(o)).length,
       statusCounts,
       dailySales: dailyArr,
       weeklySales: weeklyArr,
       monthlySales: monthlyArr,
       topProducts: topList,
+      range: { from, to },
+      revenueBasis: 'Recognized revenue (delivered COD orders, refunds deducted).',
     });
   } catch (err: any) {
     console.error('Analytics error:', err);

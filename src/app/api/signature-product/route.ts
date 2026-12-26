@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+﻿import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { SignatureProduct } from '@/models';
 import { requireAdmin } from '@/lib/auth';
@@ -36,42 +36,78 @@ export async function PUT(request: Request) {
     await getSignatureConfig();
     const config = await SignatureProduct.findById(SIGNATURE_PRODUCT_ID);
     if (!config) {
-      return NextResponse.json({ error: 'Signature product is not configured' }, { status: 500 });
+      return NextResponse.json({ error: 'Signature product config not found' }, { status: 404 });
     }
 
     if (typeof body.enabled === 'boolean') config.enabled = body.enabled;
     if (typeof body.published === 'boolean') config.published = body.published;
-    if (body.sectionHeading !== undefined) config.sectionHeading = String(body.sectionHeading);
-    if (body.mainHeading !== undefined) config.mainHeading = String(body.mainHeading);
-    if (body.tagline !== undefined) config.tagline = String(body.tagline);
-    if (body.description !== undefined) config.description = String(body.description);
-    if (body.badge !== undefined) config.badge = String(body.badge);
-    if (body.price !== undefined) config.price = Number(body.price) || 0;
-    if (body.oldPrice !== undefined) config.oldPrice = Number(body.oldPrice) || 0;
-    if (body.stock !== undefined) config.stock = String(body.stock);
-    if (body.category !== undefined) config.category = String(body.category);
-    if (body.urduName !== undefined) config.urduName = String(body.urduName);
-    if (Array.isArray(body.images)) {
-      config.images = body.images.map((s: any) => String(s).trim()).filter(Boolean);
-    }
-    if (Array.isArray(body.highlights)) {
-      config.highlights = body.highlights.map((h: any) => ({
-        title: String(h.title || '').trim(),
-        subtitle: String(h.subtitle || '').trim(),
-      })).filter((h: any) => h.title);
-    }
+    if (typeof body.sectionHeading === 'string') config.sectionHeading = body.sectionHeading.trim();
+    if (typeof body.mainHeading === 'string') config.mainHeading = body.mainHeading.trim();
+    if (typeof body.tagline === 'string') config.tagline = body.tagline.trim();
+    if (typeof body.description === 'string') config.description = body.description.trim();
+    if (typeof body.badge === 'string') config.badge = body.badge.trim();
+    if (typeof body.price === 'number' && Number.isFinite(body.price) && body.price >= 0) config.price = Math.round((body.price + Number.EPSILON) * 100) / 100;
+    if (typeof body.oldPrice === 'number' && Number.isFinite(body.oldPrice) && body.oldPrice >= 0) config.oldPrice = Math.round((body.oldPrice + Number.EPSILON) * 100) / 100;
+    if (typeof body.stock === 'string') config.stock = body.stock;
+    if (typeof body.category === 'string') config.category = body.category.trim();
+    if (typeof body.urduName === 'string') config.urduName = body.urduName.trim();
+    if (typeof body.orderButtonText === 'string') config.orderButtonText = body.orderButtonText.trim();
+    if (typeof body.shippingText === 'string') config.shippingText = body.shippingText.trim();
+    if (typeof body.paymentText === 'string') config.paymentText = body.paymentText.trim();
+    if (typeof body.returnText === 'string') config.returnText = body.returnText.trim();
     if (typeof body.showRatings === 'boolean') config.showRatings = body.showRatings;
-    if (body.orderButtonText !== undefined) config.orderButtonText = String(body.orderButtonText);
-    if (body.shippingText !== undefined) config.shippingText = String(body.shippingText);
-    if (body.paymentText !== undefined) config.paymentText = String(body.paymentText);
-    if (body.returnText !== undefined) config.returnText = String(body.returnText);
+    if (typeof body.sku === 'string') config.sku = body.sku.trim().slice(0, 120);
+    if (body.costPrice === null || body.costPrice === '') {
+      config.costPrice = null;
+      config.costPriceKnown = false;
+    } else if (typeof body.costPrice === 'number' && Number.isFinite(body.costPrice) && body.costPrice >= 0) {
+      config.costPrice = Math.round((body.costPrice + Number.EPSILON) * 100) / 100;
+      config.costPriceKnown = true;
+    }
+    if (typeof body.costPriceKnown === 'boolean') config.costPriceKnown = body.costPriceKnown;
+    if (body.stockQuantity === null || body.stockQuantity === '') {
+      config.stockQuantity = null;
+    } else if (typeof body.stockQuantity === 'number' && Number.isFinite(body.stockQuantity)) {
+      config.stockQuantity = Math.max(0, Math.floor(body.stockQuantity));
+      const low = Number.isFinite(Number(config.lowStockThreshold)) ? Number(config.lowStockThreshold) : 0;
+      config.stock = config.stockQuantity <= 0 ? 'Out of Stock' : config.stockQuantity <= low ? 'Low Stock' : 'In Stock';
+    }
+    if (typeof body.lowStockThreshold === 'number' && Number.isFinite(body.lowStockThreshold) && body.lowStockThreshold >= 0) {
+      config.lowStockThreshold = Math.floor(body.lowStockThreshold);
+      if (typeof config.stockQuantity === 'number' && Number.isFinite(config.stockQuantity)) {
+        const q = config.stockQuantity;
+        config.stock = q <= 0 ? 'Out of Stock' : q <= config.lowStockThreshold ? 'Low Stock' : 'In Stock';
+      }
+    }
+
+    if (Array.isArray(body.images)) {
+      config.images = body.images
+        .map((s: unknown) => (typeof s === 'string' ? s.trim() : ''))
+        .filter(Boolean);
+    }
+
+    if (Array.isArray(body.highlights)) {
+      config.highlights = body.highlights
+        .filter(
+          (h: any) =>
+            h &&
+            typeof h === 'object' &&
+            typeof h.title === 'string' &&
+            typeof h.subtitle === 'string'
+        )
+        .map((h: any) => ({
+          title: h.title.trim(),
+          subtitle: h.subtitle.trim(),
+        }));
+    }
 
     config.updatedAt = new Date();
     await config.save();
 
-    revalidatePath('/', 'page');
+    revalidatePath('/');
+    revalidatePath('/signature-product');
 
-    return NextResponse.json({ success: true, config });
+    return NextResponse.json(config.toObject());
   } catch (err: any) {
     console.error('Update signature product error:', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

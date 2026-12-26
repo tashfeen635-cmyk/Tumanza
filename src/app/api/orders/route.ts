@@ -1,23 +1,27 @@
-import { NextResponse } from 'next/server';
+﻿import { NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import { connectDB } from '@/lib/db';
-import { Order, Product, nextOrderNumber } from '@/models';
+import { Order, Product, nextOrderNumber, InventoryMovement, SignatureProduct } from '@/models';
 import { requireAdmin, cleanStr, isValidEmail } from '@/lib/auth';
 import { sendOrderConfirmationEmail } from '@/lib/email';
 import { sendAdminPush } from '@/lib/push';
 import { getClientIp } from '@/lib/clientIp';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { getSignatureConfig } from '@/lib/signature';
+import { roundMoney, multiplyMoney } from '@/lib/money';
+
+function deriveLegacyStockStatus(stockQuantity: number, lowStockThreshold: number) {
+  if (stockQuantity <= 0) return 'Out of Stock';
+  if (stockQuantity <= Math.max(0, lowStockThreshold || 0)) return 'Low Stock';
+  return 'In Stock';
+}
 
 export async function GET(request: Request) {
   try {
     const isAdmin = await requireAdmin(request);
-    if (!isAdmin) {
-      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-    }
-
+    if (!isAdmin) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     await connectDB();
-    const orders = await Order.find().sort({ date: -1 }).lean();
+    const orders = await Order.find().sort({ date: -1, _id: -1 }).lean();
     return NextResponse.json(orders);
   } catch (err: any) {
     console.error('Get orders error:', err);
@@ -58,14 +62,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Too many items in the order' }, { status: 400 });
     }
 
-    // Resolve items against database catalog
     const ids: any[] = [];
     const names: string[] = [];
     for (let i = 0; i < rawItems.length; i++) {
       const raw = rawItems[i] || {};
-      if (raw.productId && mongoose.isValidObjectId(raw.productId)) {
-        ids.push(raw.productId);
-      } else {
+      if (raw.productId && mongoose.isValidObjectId(raw.productId)) ids.push(raw.productId);
+      else {
         const n = cleanStr(raw.name, 200);
         if (n) names.push(n);
       }
@@ -73,65 +75,110 @@ export async function POST(request: Request) {
 
     const catalogById = ids.length ? await Product.find({ _id: { $in: ids } }) : [];
     const catalogByName = names.length ? await Product.find({ name: { $in: names } }) : [];
-
     const byId: Record<string, any> = {};
-    for (let a = 0; a < catalogById.length; a++) byId[catalogById[a]._id.toString()] = catalogById[a];
+    for (const p of catalogById) byId[p._id.toString()] = p;
     const byName: Record<string, any> = {};
-    for (let b = 0; b < catalogByName.length; b++) byName[catalogByName[b].name] = catalogByName[b];
+    for (const p of catalogByName) byName[p.name] = p;
 
-    // Signature products are managed in their own collection, so fall back to them
-    // when an item is not part of the standard product catalog.
     let signatureProduct: any = null;
-    try {
-      signatureProduct = await getSignatureConfig();
-    } catch {}
+    try { signatureProduct = await getSignatureConfig(); } catch {}
 
-    const sanitizedItems = [];
-    for (let j = 0; j < rawItems.length; j++) {
-      const item = rawItems[j] || {};
-      const product =
-        item.productId && mongoose.isValidObjectId(item.productId)
-          ? byId[item.productId.toString()]
-          : byName[cleanStr(item.name, 200)];
+    const sanitizedItems: any[] = [];
+    for (const raw of rawItems) {
+      const item = raw || {};
+      const product = item.productId && mongoose.isValidObjectId(item.productId)
+        ? byId[item.productId.toString()]
+        : byName[cleanStr(item.name, 200)];
 
       let qty = parseInt(item.qty, 10);
       if (!Number.isFinite(qty) || qty < 1) qty = 1;
       if (qty > 100) qty = 100;
 
       if (!product) {
-        const requestedId =
-          item.productId && mongoose.isValidObjectId(item.productId)
-            ? item.productId.toString()
-            : '';
+        const requestedId = item.productId && mongoose.isValidObjectId(item.productId) ? item.productId.toString() : '';
         const requestedName = cleanStr(item.name, 200);
         const signatureId = signatureProduct?._id?.toString();
-        const matchesSignature =
-          signatureProduct &&
-          ((signatureId && requestedId === signatureId) ||
-            (requestedName && requestedName === String(signatureProduct.mainHeading || '')));
-
+        const matchesSignature = signatureProduct && ((signatureId && requestedId === signatureId) || (requestedName && requestedName === String(signatureProduct.mainHeading || '')));
         if (!matchesSignature) {
-          return NextResponse.json(
-            { error: 'Unknown product: ' + (requestedName || '(missing)') },
-            { status: 400 }
-          );
+          return NextResponse.json({ error: 'Unknown product: ' + (requestedName || '(missing)') }, { status: 400 });
         }
-
+        const price = roundMoney(Number(signatureProduct.price) || 0);
+        const costKnown = signatureProduct.costPriceKnown === true && Number.isFinite(Number(signatureProduct.costPrice));
+        const unitCost = costKnown ? roundMoney(Number(signatureProduct.costPrice)) : null;
+        const hasTrackedStock = typeof signatureProduct.stockQuantity === 'number' && Number.isFinite(signatureProduct.stockQuantity);
+        if (hasTrackedStock && signatureProduct.stockQuantity < qty) {
+          return NextResponse.json({ error: `Insufficient stock for ${signatureProduct.mainHeading}. Available: ${Math.max(0, Math.floor(signatureProduct.stockQuantity))}` }, { status: 400 });
+        }
         sanitizedItems.push({
+          productId: signatureProduct._id,
           name: String(signatureProduct.mainHeading || requestedName || 'Signature Product'),
           qty,
-          price: Number(signatureProduct.price) || 0,
+          price,
+          unitCost,
+          lineRevenue: multiplyMoney(price, qty),
+          lineCogs: costKnown && unitCost !== null ? multiplyMoney(unitCost, qty) : null,
+          costKnown,
+          _kind: 'signature',
         });
         continue;
       }
 
+      const stockQty = product.stockQuantity;
+      const hasTrackedStock = typeof stockQty === 'number' && Number.isFinite(stockQty);
+      if (hasTrackedStock && stockQty < qty) {
+        return NextResponse.json({ error: `Insufficient stock for ${product.name}. Available: ${Math.max(0, Math.floor(stockQty))}` }, { status: 400 });
+      }
+
+      const price = roundMoney(Number(product.price) || 0);
+      const costKnown = product.costPriceKnown === true && Number.isFinite(Number(product.costPrice));
+      const unitCost = costKnown ? roundMoney(Number(product.costPrice)) : null;
       sanitizedItems.push({
         productId: product._id,
         name: product.name,
         qty,
-        price: product.price,
+        price,
+        unitCost,
+        lineRevenue: multiplyMoney(price, qty),
+        lineCogs: costKnown && unitCost !== null ? multiplyMoney(unitCost, qty) : null,
+        costKnown,
+        _kind: 'product',
       });
     }
+
+    // Deduct tracked numeric stock (best-effort atomic per item; compensate on failure)
+    const deducted: Array<{ kind: 'product'|'signature'; productId: any; qty: number }> = [];
+    for (const item of sanitizedItems) {
+      if (!item.productId) continue;
+      const kind = item._kind === 'signature' ? 'signature' : 'product';
+      const model: any = kind === 'signature' ? SignatureProduct : Product;
+      const source = kind === 'signature' ? signatureProduct : byId[item.productId.toString()];
+      const hasTrackedStock = source && typeof source.stockQuantity === 'number' && Number.isFinite(source.stockQuantity);
+      if (!hasTrackedStock) continue;
+      const updated = await model.findOneAndUpdate(
+        { _id: item.productId, stockQuantity: { $gte: item.qty } },
+        [{ $set: { stockQuantity: { $subtract: ['$stockQuantity', item.qty] } } }],
+        { new: true }
+      );
+      if (!updated) {
+        for (const d of deducted) {
+          const m: any = d.kind === 'signature' ? SignatureProduct : Product;
+          await m.findByIdAndUpdate(d.productId, { $inc: { stockQuantity: d.qty } });
+          const restored = await m.findById(d.productId).lean();
+          if (restored && typeof (restored as any).stockQuantity === 'number') {
+            const st = deriveLegacyStockStatus(Number((restored as any).stockQuantity), Number((restored as any).lowStockThreshold || 0));
+            await m.findByIdAndUpdate(d.productId, { stock: st });
+          }
+        }
+        return NextResponse.json({ error: `Insufficient stock for ${item.name}. Please try again.` }, { status: 409 });
+      }
+      const newQty = Number((updated as any).stockQuantity ?? 0);
+      const newStatus = deriveLegacyStockStatus(newQty, Number((updated as any).lowStockThreshold || 0));
+      if ((updated as any).stock !== newStatus) await model.findByIdAndUpdate(updated._id, { stock: newStatus });
+      deducted.push({ kind, productId: item.productId, qty: item.qty });
+    }
+
+    const subtotal = roundMoney(sanitizedItems.reduce((s, it) => s + (Number(it.lineRevenue) || 0), 0));
+    const total = roundMoney(subtotal);
 
     const orderSeq = await nextOrderNumber();
     const orderId = 'PN-' + orderSeq;
@@ -139,25 +186,40 @@ export async function POST(request: Request) {
     const status = 'Pending';
 
     const order = await Order.create({
-      orderId,
-      customer,
-      email,
-      phone,
-      city,
-      address,
-      status,
-      date,
-      items: sanitizedItems,
+      orderId, customer, email, phone, city, address, status, date,
+      items: sanitizedItems.map(({ _kind, ...rest }) => rest),
+      paymentMethod: 'COD',
+      paymentStatus: 'Pending',
+      subtotal, shippingFee: 0, discountTotal: 0, total, refundAmount: 0,
+      currency: 'PKR',
+      revenueRecognized: false, // COD recognized on delivery
+      inventoryDeducted: deducted.length > 0,
+      notes: '',
     });
 
-    // Fire-and-forget email
+    for (const item of sanitizedItems) {
+      if (!item.productId) continue;
+      const kind = item._kind === 'signature' ? 'signature' : 'product';
+      const source = kind === 'signature' ? signatureProduct : byId[item.productId.toString()];
+      const hasTrackedStock = source && typeof source.stockQuantity === 'number' && Number.isFinite(source.stockQuantity);
+      if (!hasTrackedStock) continue;
+      await InventoryMovement.create({
+        productId: item.productId,
+        type: 'sale',
+        quantityDelta: -Math.abs(item.qty),
+        unitCost: item.costKnown && item.unitCost !== null ? item.unitCost : 0,
+        totalCost: item.costKnown && item.lineCogs !== null ? -Math.abs(item.lineCogs) : 0,
+        referenceType: 'order',
+        referenceId: String(order._id),
+        note: `Order ${orderId} item sold`,
+        meta: { orderId, orderItemName: item.name, qty: item.qty, costKnown: item.costKnown, kind },
+      });
+    }
+
     sendOrderConfirmationEmail(email, order).catch(() => {});
 
     const itemCount = sanitizedItems.reduce((sum, item) => sum + item.qty, 0);
-    const orderTotal = sanitizedItems.reduce(
-      (sum, item) => sum + item.price * item.qty,
-      0
-    );
+    const orderTotal = sanitizedItems.reduce((sum, item) => sum + item.price * item.qty, 0);
     void sendAdminPush({
       type: 'order',
       title: 'New order received',

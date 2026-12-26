@@ -1,4 +1,4 @@
-import { connectDB } from '@/lib/db';
+﻿import { connectDB } from '@/lib/db';
 import { Product, Review } from '@/models';
 import { ProductItem } from '@/lib/types';
 import { extractIdSuffixFromSlug, resolveProductImage } from '@/lib/seo';
@@ -29,6 +29,11 @@ function mapProduct(p: any, statsMap: Record<string, { avg: number; count: numbe
     returnPolicy: p.returnPolicy || '',
     reviewAvg: stat ? Math.round(stat.avg * 10) / 10 : null,
     reviewCount: stat ? stat.count : 0,
+    sku: p.sku || '',
+    costPrice: p.costPrice ?? null,
+    stockQuantity: p.stockQuantity ?? null,
+    lowStockThreshold: p.lowStockThreshold ?? 0,
+    costPriceKnown: p.costPriceKnown === true,
   };
 }
 

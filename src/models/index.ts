@@ -1,4 +1,4 @@
-// Domain Models
+﻿// Domain Models
 export * from './Product';
 export * from './Order';
 export * from './User';
@@ -13,6 +13,9 @@ export * from './Counter';
 export * from './SignatureProduct';
 export * from './Setting';
 export * from './PushSubscription';
+export * from './Expense';
+export * from './InventoryPurchase';
+export * from './InventoryMovement';
 
 // Initial Seed Data
 export * from './seedData';
