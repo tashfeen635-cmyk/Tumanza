@@ -47,7 +47,7 @@ export default function Header() {
                 </Link>
               </li>
               <li>
-                <Link href="/blog" className={pathname === '/blog' ? 'active' : ''}>
+                <Link href="/blog" className={pathname === '/blog' || pathname?.startsWith('/blog/') ? 'active' : ''}>
                   JOURNAL
                 </Link>
               </li>

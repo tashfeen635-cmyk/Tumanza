@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import './blog.css';
 
 export const metadata: Metadata = {
-  title: 'Tumanza Journal — Wellness & Organic Living',
-  description: 'Explore the Tumanza Journal for expert insights on Himalayan Shilajit, organic dry fruits, herbs, teas, and natural wellness tips for your family.',
+  title: 'Natural Products Knowledge Library',
+  description:
+    'Evidence-reviewed guides to Himalayan herbs, wild teas, organic nuts and spices in the Tumanza Natural Products Knowledge Library.',
   alternates: { canonical: '/blog' },
 };
 
