@@ -16,6 +16,10 @@ export * from './PushSubscription';
 export * from './Expense';
 export * from './InventoryPurchase';
 export * from './InventoryMovement';
+export * from './ArticleCategory';
+export * from './Contributor';
+export * from './Article';
+export * from './ArticleRevision';
 
 // Initial Seed Data
 export * from './seedData';
