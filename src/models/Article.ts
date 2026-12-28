@@ -16,6 +16,7 @@ import {
   isValidArticleReferenceUrl,
   slugifyArticle,
 } from '@/lib/article-validation';
+import { isSafeCanonicalPath } from '@/lib/article-urls';
 import type {
   ArticleSectionType,
   ArticleStatus,
@@ -142,6 +143,7 @@ export interface IArticle extends Document {
   createdBy: string;
   updatedBy: string;
   revision: number;
+  revalidationPending: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -305,6 +307,7 @@ const articleSchema = new Schema<IArticle>(
     createdBy: { type: String, default: '', maxlength: 120 },
     updatedBy: { type: String, default: '', maxlength: 120 },
     revision: { type: Number, default: 1, min: 1 },
+    revalidationPending: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
@@ -545,8 +548,13 @@ export function normalizeArticleInput(body: any) {
     seo: {
       metaTitle: cleanArticleString(body.seo?.metaTitle, ARTICLE_LIMITS.metaTitle),
       metaDescription: cleanArticleString(body.seo?.metaDescription, ARTICLE_LIMITS.metaDescription),
-      canonical: cleanArticleString(body.seo?.canonical, ARTICLE_LIMITS.url),
-      ogImage: cleanArticleString(body.seo?.ogImage, ARTICLE_LIMITS.url),
+      canonical: isSafeCanonicalPath(cleanArticleString(body.seo?.canonical, ARTICLE_LIMITS.url))
+        ? cleanArticleString(body.seo?.canonical, ARTICLE_LIMITS.url)
+        : '',
+      ogImage:
+        !body.seo?.ogImage || isValidArticleImageUrl(cleanArticleString(body.seo?.ogImage, ARTICLE_LIMITS.url))
+          ? cleanArticleString(body.seo?.ogImage, ARTICLE_LIMITS.url)
+          : '',
       keywords: normalizeList(body.seo?.keywords, ARTICLE_LIMITS.keywords, 120),
       robots: ['index, follow', 'noindex, follow', 'noindex, nofollow'].includes(body.seo?.robots)
         ? body.seo.robots

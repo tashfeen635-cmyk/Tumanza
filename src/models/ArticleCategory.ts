@@ -1,6 +1,7 @@
 import mongoose, { Schema } from 'mongoose';
 import type { Document, Model } from 'mongoose';
 import { cleanArticleString, isValidArticleImageUrl, ARTICLE_LIMITS } from '@/lib/article-validation';
+import { isSafeCanonicalPath } from '@/lib/article-urls';
 
 export interface IArticleCategoryImage {
   url: string;
@@ -102,8 +103,14 @@ export function normalizeArticleCategoryInput(body: any) {
     seo: {
       metaTitle: cleanArticleString(body?.seo?.metaTitle, ARTICLE_LIMITS.metaTitle),
       metaDescription: cleanArticleString(body?.seo?.metaDescription, ARTICLE_LIMITS.metaDescription),
-      canonical: cleanArticleString(body?.seo?.canonical, ARTICLE_LIMITS.url),
-      ogImage: cleanArticleString(body?.seo?.ogImage, ARTICLE_LIMITS.url),
+      canonical: (() => {
+        const canonical = cleanArticleString(body?.seo?.canonical, ARTICLE_LIMITS.url);
+        return isSafeCanonicalPath(canonical) ? canonical : '';
+      })(),
+      ogImage: (() => {
+        const ogImage = cleanArticleString(body?.seo?.ogImage, ARTICLE_LIMITS.url);
+        return !ogImage || isValidArticleImageUrl(ogImage) ? ogImage : '';
+      })(),
     },
     parentId:
       typeof body?.parentId === 'string' && mongoose.isValidObjectId(body.parentId)

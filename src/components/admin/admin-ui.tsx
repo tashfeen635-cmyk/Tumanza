@@ -226,6 +226,11 @@ export function StatusBadge({ status }: { status?: string }) {
     Pending: 'bg-amber-100 text-amber-800',
     'Partially Refunded': 'bg-amber-100 text-amber-800',
     Failed: 'bg-red-100 text-red-700',
+    Draft: 'bg-gray-100 text-gray-700',
+    'In Review': 'bg-purple-100 text-purple-800',
+    Scheduled: 'bg-blue-100 text-blue-800',
+    Published: 'bg-green-100 text-green-800',
+    Archived: 'bg-gray-200 text-gray-600',
   };
   return (
     <span
