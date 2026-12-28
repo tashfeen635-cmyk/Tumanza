@@ -5,10 +5,18 @@ import { extractIdSuffixFromSlug, resolveProductImage } from '@/lib/seo';
 import mongoose from 'mongoose';
 import { unstable_cache } from 'next/cache';
 
+function resolveProductUpdatedAt(p: any): string | undefined {
+  const raw = p.updatedAt ?? (typeof p._id?.getTimestamp === 'function' ? p._id.getTimestamp() : null);
+  if (!raw) return undefined;
+  const date = raw instanceof Date ? raw : new Date(raw);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
 function mapProduct(p: any, statsMap: Record<string, { avg: number; count: number }>): ProductItem {
   const id = p._id.toString();
   const stat = statsMap[id];
   return {
+    updatedAt: resolveProductUpdatedAt(p),
     _id: id,
     name: p.name,
     category: p.category,

@@ -25,6 +25,7 @@
   stockQuantity?: number | null;
   lowStockThreshold?: number;
   costPriceKnown?: boolean;
+  updatedAt?: string;
 }
 
 export interface OrderItem {

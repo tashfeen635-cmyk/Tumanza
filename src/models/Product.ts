@@ -24,6 +24,7 @@ export interface IProduct extends Document {
   stockQuantity?: number | null; // numeric on-hand quantity; null means not tracked yet
   lowStockThreshold?: number;
   costPriceKnown?: boolean;
+  updatedAt?: Date;
 }
 
 const productSchema = new Schema<IProduct>({
@@ -49,7 +50,7 @@ const productSchema = new Schema<IProduct>({
   stockQuantity: { type: Number, default: null },
   lowStockThreshold: { type: Number, default: 0, min: 0 },
   costPriceKnown: { type: Boolean, default: false },
-});
+}, { timestamps: { createdAt: false, updatedAt: true } });
 
 productSchema.index({ sortOrder: 1, _id: 1 });
 productSchema.index({ category: 1 });
@@ -57,7 +58,10 @@ productSchema.index({ price: 1 });
 productSchema.index({ sku: 1 });
 
 // Dev/hot-reload safety: if model was compiled before schema evolution, recompile it.
-if (mongoose.models.Product && !mongoose.models.Product.schema.path('costPrice')) {
+if (
+  mongoose.models.Product &&
+  (!mongoose.models.Product.schema.path('costPrice') || !mongoose.models.Product.schema.options.timestamps)
+) {
   delete (mongoose.models as any).Product;
 }
 
