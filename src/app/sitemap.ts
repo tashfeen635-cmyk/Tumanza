@@ -2,10 +2,10 @@ import type { MetadataRoute } from 'next';
 import { getAllProducts } from '@/lib/products';
 import { productSlug, resolveProductImage } from '@/lib/seo';
 import { absoluteUrl } from '@/lib/site';
+import { categoryHref, safeCanonicalPath } from '@/lib/article-urls';
+import { getKnowledgeCategories, getPublishedArticleViews } from '@/lib/article-view';
 
 export const dynamic = 'force-dynamic';
-
-import { articles } from '@/lib/blog';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
@@ -43,11 +43,34 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  let blogRoutes: MetadataRoute.Sitemap = articles.map(a => ({
-    url: absoluteUrl(`/blog/${a.slug}`),
-    lastModified: new Date(a.updatedAt),
-    changeFrequency: 'monthly',
-    priority: 0.5,
+  // Only Published articles and categories with published content are listed.
+  const [publishedArticles, knowledgeCategories] = await Promise.all([
+    getPublishedArticleViews(),
+    getKnowledgeCategories(),
+  ]);
+
+  const blogRoutes: MetadataRoute.Sitemap = publishedArticles
+    // Articles marked noindex in SEO settings are also excluded from the XML sitemap.
+    .filter((article) => !article.seo.robots.startsWith('noindex'))
+    .map((article) => {
+      const path = safeCanonicalPath(article.seo.canonical, `/blog/${article.slug}`);
+      const modified = article.updatedAt || article.publishedAt;
+      return {
+        url: absoluteUrl(path),
+        lastModified: modified && !Number.isNaN(Date.parse(modified)) ? new Date(modified) : now,
+        changeFrequency: 'monthly',
+        priority: 0.5,
+        ...(article.image?.url
+          ? { images: [article.image.url.startsWith('http') ? article.image.url : absoluteUrl(article.image.url)] }
+          : {}),
+      };
+    });
+
+  const categoryRoutes: MetadataRoute.Sitemap = knowledgeCategories.map((category) => ({
+    url: absoluteUrl(categoryHref(category.slug)),
+    lastModified: now,
+    changeFrequency: 'weekly',
+    priority: 0.55,
   }));
 
   let productRoutes: MetadataRoute.Sitemap = [];
@@ -71,5 +94,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error('Sitemap product fetch failed:', err);
   }
 
-  return [...staticRoutes, ...blogRoutes, ...productRoutes];
+  return [...staticRoutes, ...categoryRoutes, ...blogRoutes, ...productRoutes];
 }

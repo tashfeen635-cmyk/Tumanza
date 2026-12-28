@@ -1,17 +1,29 @@
 import Link from 'next/link';
-import { buildBlogHref } from '@/lib/articles';
+import { buildBlogHref, categoryHref } from '@/lib/articles';
 
 interface Props {
   currentPage: number;
   totalPages: number;
   q: string;
   category: string;
+  /** Optional category base URL, e.g. /blog/category/teas, so pagination stays on clean URLs. */
+  basePath?: string;
 }
 
-export default function KnowledgePagination({ currentPage, totalPages, q, category }: Props) {
+export default function KnowledgePagination({ currentPage, totalPages, q, category, basePath }: Props) {
   if (totalPages <= 1) return null;
 
-  const href = (page: number) => buildBlogHref({ q, category, page });
+  const href = (page: number) => {
+    if (basePath) {
+      const params = new URLSearchParams();
+      if (q.trim()) params.set('q', q.trim());
+      if (page > 1) params.set('page', String(page));
+      const query = params.toString();
+      return query ? `${basePath}?${query}` : basePath;
+    }
+    if (category && !q) return page > 1 ? `${categoryHref(category)}?page=${page}` : categoryHref(category);
+    return buildBlogHref({ q, category, page });
+  };
   const pages = Array.from({ length: totalPages }, (_, index) => index + 1);
 
   return (
