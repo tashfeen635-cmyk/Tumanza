@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   Features,
   Newsletter,
@@ -43,32 +42,15 @@ export default async function HomePage() {
 
       {/* ========== HERO SECTION ========== */}
       <section className="hero hero-home">
-        {/* Desktop Hero Image */}
-        <div className="absolute inset-0 z-0 hidden md:block">
-          <Image
+        <picture className="hero-home-media">
+          <source media="(max-width: 768px)" srcSet="/img/hero-mobile.jpg" />
+          <img
             src="/img/hero.jpg"
             alt="Tumanza Hero Background"
-            fill
-            priority
+            className="hero-home-img"
             fetchPriority="high"
-            sizes="100vw"
-            quality={75}
-            className="object-cover object-right"
           />
-        </div>
-        {/* Mobile Hero Image */}
-        <div className="absolute inset-0 z-0 block md:hidden">
-          <Image
-            src="/img/hero-mobile.jpg"
-            alt="Tumanza Hero Background"
-            fill
-            priority
-            fetchPriority="high"
-            sizes="100vw"
-            quality={75}
-            className="object-cover object-bottom"
-          />
-        </div>
+        </picture>
         <div className="hero-overlay"></div>
         <div className="hero-inner">
           <div className="hero-content">
