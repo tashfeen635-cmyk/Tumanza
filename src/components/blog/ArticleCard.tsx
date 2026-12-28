@@ -13,18 +13,20 @@ export default function ArticleCard({ article, priority = false }: Props) {
       <Link href={`/blog/${article.slug}`} className="knowledge-card-link">
         <div className="knowledge-card-media">
           <Image
-            src={article.image}
-            alt={article.title}
+            src={article.image.url}
+            alt={article.image.alt || article.h1 || article.title}
             fill
             sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw"
             className="knowledge-card-img"
             priority={priority}
           />
-          {article.evidenceReviewedAt && <span className="knowledge-card-badge">Evidence-reviewed</span>}
+          {article.evidenceReviewedAt && (
+            <span className="knowledge-card-badge">Evidence-reviewed</span>
+          )}
         </div>
         <div className="knowledge-card-body">
-          <span className="article-category">{article.category}</span>
-          <h3 className="knowledge-card-title">{article.title}</h3>
+          {article.category && <span className="article-category">{article.category}</span>}
+          <h3 className="knowledge-card-title">{article.h1 || article.title}</h3>
           <p className="knowledge-card-excerpt">{article.excerpt}</p>
           <div className="article-meta knowledge-card-meta">
             <time dateTime={article.publishedAt}>{formatArticleDate(article.publishedAt)}</time>
