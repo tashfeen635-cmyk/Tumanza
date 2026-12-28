@@ -5,6 +5,19 @@ export interface ArticleSource {
   note: string;
 }
 
+import {
+  SHILAJIT_USAGE_SLUG,
+  shilajitBeforeYouStart,
+  shilajitBeforeYouStartCallout,
+  shilajitEmergencyCare,
+  shilajitMedicalClearance,
+  shilajitMedicalClearanceIntro,
+  shilajitMenTable,
+  shilajitSafetyCallout,
+  shilajitStopAndSeeDoctor,
+  shilajitWomenTable,
+} from '@/lib/shilajit-usage';
+
 export interface Article {
   slug: string;
   title: string;
@@ -20,12 +33,132 @@ export interface Article {
   image: string;
   keywords: string[];
   keyTakeaways: string[];
-  sections: { heading: string; paragraphs: string[]; bullets?: string[] }[];
+  sections: {
+    heading: string;
+    paragraphs: string[];
+    bullets?: string[];
+    tables?: { caption: string; headers: string[]; rows: string[][] }[];
+    callouts?: { tone: 'note' | 'warning' | 'evidence'; title: string; text: string }[];
+  }[];
   faqs: { question: string; answer: string }[];
   sources: ArticleSource[];
 }
 
 export const articles: Article[] = [
+  {
+    slug: SHILAJIT_USAGE_SLUG,
+    title: 'HOW TO USE SHILAJIT: Usage Guide for Men and Women',
+    h1: 'Aftabi Shilajit usage guide for men and women',
+    description:
+      'Aftabi Shilajit usage guide for men and women: age-based daily amounts, how to dissolve it, who needs doctor clearance, and when to stop.',
+    excerpt:
+      'A practical, age-by-age guide to using purified Shilajit for men and women, with evidence notes, safety warnings and medical clearance advice.',
+    category: 'Herbs & Supplements',
+    publishedAt: '2026-12-27',
+    updatedAt: '2026-12-27',
+    evidenceReviewedAt: '2026-12-27',
+    readingTime: '6 min',
+    author: '@Tumanza',
+    image: '/images/product-pack.jpg',
+    keywords: [
+      'how to use shilajit',
+      'Aftabi Shilajit usage guide',
+      'Shilajit dosage for men',
+      'Shilajit dosage for women',
+      'Shilajit for men and women',
+      'Shilajit safety and doctor clearance',
+    ],
+    keyTakeaways: [
+      'Start no earlier than 18, and use only purified, lab-tested shilajit; follow the product label too.',
+      'Amounts are for purified shilajit extract, fully dissolved in lukewarm water or milk, after food.',
+      'Pregnancy or breastfeeding, iron overload, gout, organ disease, certain medicines and hormone-sensitive cancer require medical clearance (avoid completely if pregnant or breastfeeding).',
+      'Stop and see a doctor for rash, itching, dizziness, a racing heart or stomach upset; seek emergency care for breathing difficulty or face/throat swelling.',
+    ],
+    sections: [
+      {
+        heading: 'Before you start',
+        paragraphs: shilajitBeforeYouStart,
+        callouts: [shilajitBeforeYouStartCallout],
+      },
+      {
+        heading: 'Men: amounts by age',
+        paragraphs: [
+          'Amounts below are for purified shilajit extract. Dissolve fully in lukewarm water or milk, and follow the product label as well.',
+        ],
+        tables: [shilajitMenTable],
+      },
+      {
+        heading: 'Women: amounts by age',
+        paragraphs: [
+          'Amounts below are for purified shilajit extract. Dissolve fully in lukewarm water or milk, and follow the product label as well.',
+        ],
+        tables: [shilajitWomenTable],
+      },
+      {
+        heading: 'Who needs medical clearance',
+        paragraphs: [shilajitMedicalClearanceIntro],
+        bullets: shilajitMedicalClearance,
+      },
+      {
+        heading: 'When to stop and get medical help',
+        paragraphs: [shilajitStopAndSeeDoctor, shilajitEmergencyCare],
+        callouts: [shilajitSafetyCallout],
+      },
+    ],
+    faqs: [
+      {
+        question: 'Can anyone under 18 use Shilajit?',
+        answer: 'No. The guide says not to use Shilajit under 18 because there is no safety data for that age group.',
+      },
+      {
+        question: 'Does “Aftabi” (sun-dried) guarantee Shilajit is free of heavy metals?',
+        answer:
+          'No. “Aftabi” by itself does not prove the resin is free of heavy metals. Use only purified, lab-tested shilajit and follow the product label.',
+      },
+      {
+        question: 'Who should avoid Shilajit completely?',
+        answer:
+          'Avoid it completely if you are pregnant or breastfeeding. Do not take it without a doctor’s clearance if you have iron overload, gout or high uric acid, kidney, liver or heart disease, take blood pressure medicine or blood thinners, or have a hormone-sensitive cancer.',
+      },
+      {
+        question: 'What should I do if I feel unwell after taking Shilajit?',
+        answer:
+          'Stop and see a doctor if you get a rash, itching, dizziness, a racing heart or stomach upset. For breathing difficulty or swelling of the face or throat, go to emergency care immediately.',
+      },
+    ],
+    sources: [
+      {
+        label: 'Shilajit supplementation and fatigue-induced strength loss: randomized placebo-controlled trial',
+        publisher: 'PubMed Central · Journal of the International Society of Sports Nutrition (2019)',
+        url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6364418/',
+        note: '63 recreationally active men; 500 mg/day for 8 weeks.',
+      },
+      {
+        label: 'Clinical evaluation of purified Shilajit on testosterone levels in healthy volunteers',
+        publisher: 'PubMed · Andrologia (2016)',
+        url: 'https://pubmed.ncbi.nlm.nih.gov/26395129/',
+        note: 'Randomized, double-blind, placebo-controlled trial using 250 mg twice daily for 90 days in men aged 45–55.',
+      },
+      {
+        label: 'Shilajit extract and bone mineral density in postmenopausal women with osteopenia',
+        publisher: 'PubMed · Phytomedicine (2022)',
+        url: 'https://pubmed.ncbi.nlm.nih.gov/35933897/',
+        note: 'Randomized, double-blind, placebo-controlled trial in postmenopausal women with osteopenia.',
+      },
+      {
+        label: 'Quantifying thallium in Shilajit and its supplements',
+        publisher: 'PubMed Central · BMC Chemistry (2025)',
+        url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC11743217/',
+        note: 'Detected thallium in raw resin and supplements; supports the need for lab-tested purified products.',
+      },
+      {
+        label: 'Using Dietary Supplements Wisely',
+        publisher: 'NIH National Center for Complementary and Integrative Health',
+        url: 'https://www.nccih.nih.gov/health/using-dietary-supplements-wisely',
+        note: 'Explains supplement regulation, contamination risk, interactions and why to consult a healthcare professional.',
+      },
+    ],
+  },
   {
     slug: 'shilajit-complete-guide-benefits-uses',
     title: 'Shilajit in Pakistan: Benefits, Uses, Dosage & Quality Guide',

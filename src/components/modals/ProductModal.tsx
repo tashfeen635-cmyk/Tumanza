@@ -2,8 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useStore } from '@/context/StoreContext';
 import { ReviewRecord } from '@/lib/types';
+import { SHILAJIT_USAGE_HREF } from '@/lib/shilajit-usage';
 
 export default function ProductModal() {
   const { selectedProduct, closeProductModal, openOrderPopup } = useStore();
@@ -192,6 +194,18 @@ export default function ProductModal() {
                 GO BACK
               </button>
             </div>
+
+            {selectedProduct.name.toLowerCase().includes('shilajit') && (
+              <div style={{ marginTop: '14px', textAlign: 'center' }}>
+                <Link
+                  href={SHILAJIT_USAGE_HREF}
+                  onClick={closeProductModal}
+                  style={{ color: 'var(--accent)', fontSize: '13px', fontWeight: 700, textDecoration: 'underline' }}
+                >
+                  How to Use Shilajit (men &amp; women) &rarr;
+                </Link>
+              </div>
+            )}
 
             {/* Customer Reviews Section */}
             <div style={{ marginTop: '30px', borderTop: '1px solid #eee', paddingTop: '20px' }}>

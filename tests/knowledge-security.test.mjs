@@ -216,10 +216,13 @@ test('legacy article anchors, sources and reading times preserve legacy SEO cont
   const legacyHeadingId = (heading) =>
     heading.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const views = getLegacyArticleViews();
-  assert.equal(views.length, 2);
+  assert.ok(views.length >= 2);
+  for (const expectedSlug of ['shilajit-complete-guide-benefits-uses', 'tumuru-tea-benefits-brewing']) {
+    assert.ok(views.some((view) => view.slug === expectedSlug));
+  }
   for (const view of views) {
     assert.equal(view.seo.canonical, `/blog/${view.slug}`);
-    assert.equal(view.references.length, 6);
+    assert.ok(view.references.length >= 5);
     assert.ok(view.references.every((r) => r.verificationStatus === '[NEEDS REVIEW]' && r.publisher && r.note));
     view.sections.forEach((section, i) => {
       assert.equal(section.slug, legacyHeadingId(section.heading));
@@ -235,7 +238,12 @@ function estimateReadingTimeForView(view) {
   const words = [
     view.excerpt,
     ...view.keyTakeaways,
-    ...view.sections.flatMap((s) => [s.heading, ...s.content.flatMap((b) => b.text ? [b.text] : (b.items || []))]),
+    ...view.sections.flatMap((s) => [
+      s.heading,
+      ...s.content.flatMap((b) => b.text ? [b.text] : (b.items || [])),
+      ...s.tables.flatMap((t) => [t.caption, ...t.headers, ...t.rows.flat()]),
+      ...s.callouts.flatMap((c) => [c.title, c.text]),
+    ]),
     ...view.faqs.flatMap((f) => [f.question, f.answer]),
   ].join(' ').trim().split(/\s+/).filter(Boolean).length;
   return `${Math.max(1, Math.ceil(words / 220))} min`;

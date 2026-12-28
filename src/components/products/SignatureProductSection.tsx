@@ -2,9 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useStore } from '@/context/StoreContext';
 import { ProductItem } from '@/lib/types';
 import { resolveProductImage } from '@/lib/seo';
+import { SHILAJIT_USAGE_HREF } from '@/lib/shilajit-usage';
 
 export interface SignatureConfig {
   _id: string;
@@ -279,6 +281,14 @@ export default function SignatureProductSection({ initialConfig = null }: Signat
                   </svg>
                   {orderButtonText}
                 </button>
+                {/shilajit/i.test(product.name) && (
+                  <Link
+                    href={SHILAJIT_USAGE_HREF}
+                    className="w-full inline-flex items-center justify-center gap-2 text-sm font-bold text-[#541d2b] bg-[#FFF8ED] hover:bg-[#dfceae]/40 py-3.5 px-6 rounded-2xl border border-[#eadaad] transition-colors"
+                  >
+                    How to Use Shilajit (Men &amp; Women) <span aria-hidden="true">&rarr;</span>
+                  </Link>
+                )}
               </div>
 
               {/* Shipping, Secure Payment & Return Info */}

@@ -131,7 +131,14 @@ export function headingToAnchor(heading: string): string {
 }
 
 export function estimateReadingTime(article: {
-  sections: { content?: ArticleBlockView[]; paragraphs?: string[]; bullets?: string[]; heading: string }[];
+  sections: {
+    content?: ArticleBlockView[];
+    paragraphs?: string[];
+    bullets?: string[];
+    tables?: { caption?: string; headers?: string[]; rows?: string[][] }[];
+    callouts?: { title?: string; text?: string }[];
+    heading: string;
+  }[];
   excerpt?: string;
   keyTakeaways?: string[];
   faqs?: { question: string; answer: string }[];
@@ -139,6 +146,15 @@ export function estimateReadingTime(article: {
   const parts: string[] = [article.excerpt ?? '', ...(article.keyTakeaways ?? [])];
   for (const section of article.sections) {
     parts.push(section.heading, ...(section.paragraphs ?? []), ...(section.bullets ?? []));
+    for (const table of section.tables ?? []) {
+      if (table.caption) parts.push(table.caption);
+      if (table.headers) parts.push(...table.headers);
+      if (table.rows) parts.push(...table.rows.flat());
+    }
+    for (const callout of section.callouts ?? []) {
+      if (callout.title) parts.push(callout.title);
+      if (callout.text) parts.push(callout.text);
+    }
     for (const block of section.content ?? []) {
       if (block.text) parts.push(block.text);
       if (block.items) parts.push(...block.items);
@@ -169,8 +185,16 @@ export function legacyArticleToView(article: LegacyArticle): ArticleView {
       evidenceLevel: null,
       content,
       images: [],
-      tables: [],
-      callouts: [],
+      tables: (section.tables ?? []).map((table) => ({
+        caption: table.caption,
+        headers: table.headers,
+        rows: table.rows,
+      })),
+      callouts: (section.callouts ?? []).map((callout) => ({
+        tone: callout.tone,
+        title: callout.title,
+        text: callout.text,
+      })),
       displayOrder: index,
     };
   });
