@@ -803,6 +803,7 @@ header {
 /* ========== HERO SECTION ========== */
 .hero {
   
+  position: relative;
   margin-top: 90px;
   min-height: 90vh;
   background-color: #3f1520;
@@ -3507,5 +3508,41 @@ header {
 
   .product-name {
     font-size: 14px;
+  }
+}
+
+/* ========== HOMEPAGE HERO POSITIONING & HEADER ALIGNMENT ========== */
+/* .hero is position: relative so absolute image/overlay wrappers anchor to .hero.
+   .hero-home margin-top matches the fixed header height (incl. 1px bottom border).
+   Scoped to homepage so /products (which uses .hero without an <Image>) is unaffected. */
+.hero.hero-home {
+  margin-top: 59px;
+}
+
+@media (min-width: 769px) and (max-width: 992px) {
+  .hero.hero-home {
+    margin-top: 81px;
+  }
+}
+
+@media (max-width: 768px) {
+  .hero.hero-home {
+    margin-top: 71px;
+  }
+
+  /* Also applies <=480px via higher specificity than the .hero-overlay rules above */
+  .hero.hero-home .hero-overlay {
+    background: linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.45) 0%,
+      rgba(0, 0, 0, 0.35) 45%,
+      rgba(0, 0, 0, 0.25) 100%
+    );
+  }
+}
+
+@media (max-width: 480px) {
+  .hero.hero-home {
+    margin-top: 61px;
   }
 }

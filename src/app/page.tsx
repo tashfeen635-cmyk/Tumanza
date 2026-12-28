@@ -42,7 +42,7 @@ export default async function HomePage() {
       <StoreSeeder products={products} />
 
       {/* ========== HERO SECTION ========== */}
-      <section className="hero">
+      <section className="hero hero-home">
         {/* Desktop Hero Image */}
         <div className="absolute inset-0 z-0 hidden md:block">
           <Image
