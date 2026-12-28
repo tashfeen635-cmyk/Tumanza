@@ -156,17 +156,17 @@ export default function ProductDetailClient({ product }: Props) {
             </div>
 
             {/* Pricing Section */}
-            <div className="flex items-baseline gap-3 mb-6 p-4 rounded-xl bg-[#fbf7f1] border border-[#eadaad]/50">
-              <span className="text-2xl sm:text-3xl font-bold text-[#541d2b]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-6 p-4 rounded-xl bg-[#fbf7f1] border border-[#eadaad]/50">
+              <span className="whitespace-nowrap shrink-0 text-2xl sm:text-3xl font-bold text-[#541d2b]">
                 Rs.{product.price.toFixed(2)}
               </span>
               {product.oldPrice && product.oldPrice > 0 && (
-                <span className="text-base text-gray-400 line-through">
+                <span className="whitespace-nowrap shrink-0 text-base text-gray-400 line-through">
                   Rs.{product.oldPrice.toFixed(2)}
                 </span>
               )}
               {product.oldPrice && product.oldPrice > product.price && (
-                <span className="ml-auto text-xs font-bold bg-[#b95871] text-white px-2.5 py-1 rounded-full">
+                <span className="whitespace-nowrap shrink-0 sm:ml-auto text-xs font-bold bg-[#b95871] text-white px-2.5 py-1 rounded-full">
                   Save Rs.{(product.oldPrice - product.price).toFixed(2)}
                 </span>
               )}

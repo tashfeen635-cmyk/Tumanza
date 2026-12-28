@@ -231,16 +231,16 @@ export default function SignatureProductSection({ initialConfig = null }: Signat
               )}
 
                {/* Pricing Box */}
-              <div className="flex items-baseline gap-4 mb-6 p-4 rounded-2xl bg-[#FFF8ED] border border-[#eadaad]/60 shadow-inner">
-                <span className="text-3xl sm:text-4xl font-bold text-[#541d2b]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-6 p-4 rounded-2xl bg-[#FFF8ED] border border-[#eadaad]/60 shadow-inner">
+                <span className="whitespace-nowrap shrink-0 text-3xl sm:text-4xl font-bold text-[#541d2b]">
                   Rs.{Number(product?.price || 59).toFixed(2)}
                 </span>
                 {product?.oldPrice && product.oldPrice > product.price && (
                   <>
-                    <span className="text-base text-gray-400 line-through">
+                    <span className="whitespace-nowrap shrink-0 text-base text-gray-400 line-through">
                       Rs.{Number(product.oldPrice).toFixed(2)}
                     </span>
-                    <span className="ml-auto text-xs font-bold bg-[#b95871] text-white px-3 py-1 rounded-full shadow-xs">
+                    <span className="whitespace-nowrap shrink-0 sm:ml-auto text-xs font-bold bg-[#b95871] text-white px-3 py-1 rounded-full shadow-xs">
                       Save Rs.{Number(product.oldPrice - product.price).toFixed(2)}
                     </span>
                   </>
