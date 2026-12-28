@@ -9,9 +9,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const srcDir = path.join(root, 'src');
 
 // Resolve the '@/' TypeScript path alias for Node's native type stripping.
-// Node's type stripping cannot infer type-only value imports in existing seo.ts,
-// so the test loader marks that one pre-existing type import as `import type`;
-// the repository source is left untouched.
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.startsWith('@/')) {
@@ -19,19 +16,6 @@ registerHooks({
       return nextResolve(pathToFileURL(resolved).href, context);
     }
     return nextResolve(specifier, context);
-  },
-  load(url, context, nextLoad) {
-    const result = nextLoad(url, context);
-    if (url.endsWith('/src/lib/seo.ts') && result.source) {
-      return {
-        ...result,
-        source: String(result.source).replace(
-          "import { ProductItem } from '@/lib/types';",
-          "import type { ProductItem } from '@/lib/types';"
-        ),
-      };
-    }
-    return result;
   },
 });
 
@@ -89,6 +73,35 @@ test('normalizeArticleInput rejects raw HTML and invalid identifiers', () => {
     null
   );
   assert.equal(normalizeArticleInput({ title: 'Safe title', slug: 'Bad Slug!' }), null);
+});
+
+test('normalizeArticleInput and category normalizer reject unsafe canonical and image URLs', () => {
+  const externalCanonical = normalizeArticleInput({
+    title: 'Safe title',
+    seo: { canonical: 'https://evil.example/phish', ogImage: 'javascript:alert(1)' },
+  });
+  assert.equal(externalCanonical.seo.canonical, '');
+  assert.equal(externalCanonical.seo.ogImage, '');
+
+  const protocolRelative = normalizeArticleInput({
+    title: 'Safe title',
+    seo: { canonical: '//evil.example/phish' },
+  });
+  assert.equal(protocolRelative.seo.canonical, '');
+
+  const localCanonical = normalizeArticleInput({
+    title: 'Safe title',
+    seo: { canonical: '/blog/custom-path', ogImage: '/uploads/og.webp' },
+  });
+  assert.equal(localCanonical.seo.canonical, '/blog/custom-path');
+  assert.equal(localCanonical.seo.ogImage, '/uploads/og.webp');
+
+  const badCategory = normalizeArticleCategoryInput({
+    name: 'Teas',
+    seo: { canonical: 'https://evil.example/teas', ogImage: 'data:text/html,hi' },
+  });
+  assert.equal(badCategory.seo.canonical, '');
+  assert.equal(badCategory.seo.ogImage, '');
 });
 
 test('normalizeArticleInput produces bounded, plain-text structured content', () => {

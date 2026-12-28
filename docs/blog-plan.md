@@ -639,3 +639,44 @@ Each phase is independent and reversible. **No phase begins without explicit own
 8. **Approval gate:** Confirm the phase-by-phase order and that no phase starts until you explicitly approve it.
 
 **STOP. This document is the only file created. No implementation, seed content, sample articles, publishing, or deployment has been performed.**
+
+---
+
+## 20. Implementation status (branch `feature/natural-products-knowledge-library`)
+
+Implemented and verified locally without touching production data:
+
+- **Phase 1** — Models (`Article`, `ArticleCategory`, `Contributor`, `ArticleRevision`), validation, status-transition matrix, Karachi → UTC date conversion.
+- **Phase 2** — Editorial `/blog` listing, client-friendly search/filter/pagination URLs, `/blog/category/[slug]` pages, responsive cards, `src/lib/articles.ts` adapter (now async and DB/legacy aware via `src/lib/article-view.ts`).
+- **Phase 3** — Reusable `ArticleView` template (sticky TOC, Quick Answer, evidence badges with limitations, accessible tables, callouts, captioned figures, FAQs, Evidence & Sources, health disclaimer, related products/articles), private HMAC draft preview at `/blog/preview/[id]`, JSON-LD escaping and `Organization` `@id` reference, single `| Tumanza` title suffix and preserved canonicals/anchors.
+- **Phase 4** — Sidebar `Knowledge Library` group and admin views under `src/components/admin/knowledge/`, server-authorised CRUD/status/preview-token/revalidate APIs under `/api/admin/knowledge/` with `requireAdmin`, `ArticleRevision` snapshots and rate limits on preview/upload.
+- **Phase 5** — `src/lib/image-validation.ts` and `/api/admin/knowledge/upload` (magic-byte + Sharp metadata checks, 4 MB limit, minimum dimensions, WebP + JPEG fallback variants under `UPLOAD_DIR/knowledge/`), metadata editor (alt/caption/source/licence) and missing-attribution report in the admin UI. Existing `/api/admin/upload` is unchanged.
+- **Phase 6** — `sitemap.ts` includes Published articles and active categories only, `robots.ts` disallows `/blog/preview/`, `X-Robots-Tag: noindex, nofollow` and private caching on preview paths, `public/llms.txt`, verified-only citations and verified-author Person attribution.
+- **Phase 7** — Checked-in fixture `scripts/fixtures/blog-articles.json` and explicit-confirmation idempotent migration script `scripts/migrate-blog-to-knowledge.mjs` (dry-run by default, pre-run JSON backup, `[NEEDS REVIEW]` references, never overwrites existing DB rows without `--force`). Public DB reads remain gated behind `KNOWLEDGE_DB_READS=true`.
+- **Phase 8** — Atomic scheduled publication endpoint `/api/admin/knowledge/run-scheduled` (`Bearer KNOWLEDGE_CRON_TOKEN`, `safeEqual`, downtime catch-up, `revalidationPending` retry, revision snapshots), cron runner script `scripts/publish-due-articles.mjs` and editorial guide `docs/knowledge-editorial-guide.md`. No VPS cron was installed.
+
+### Verification performed (local, no production DB access)
+
+- `npm run typecheck` (`tsc --noEmit`) — passed on the final code.
+- `npm run build` — passed (Next.js 16.4.6 / Turbopack, both legacy article URLs statically generated), with process-level safe `MONGO_URI` overrides so build-time page-data collection never connected to the Atlas URI in `.env`. `tsconfig.tsbuildinfo` and `next-env.d.ts` were restored after builds and are not committed.
+- `node --test tests/*.test.mjs` — **29/29 tests pass** (`tests/article-models.test.mjs` including `finance-calc` coverage via `tests/finance-calc.test.mjs`, `tests/knowledge-security.test.mjs`, `tests/knowledge-migration.test.mjs`). Covered: schema limits and canonical/URL safety, raw-HTML rejection, status-transition matrix, preview HMAC signature/expiry/revision revocation, image MIME + magic-byte + Sharp dimension + 4 MB checks, JSON-LD `<` escaping, metadata/JSON-LD rules, cron `isAuthorized` and 401-before-DB, migration mapping parity against `normalizeArticleInput`, CLI dry-run/refusals, and cron script HTTP behaviour against an isolated local mock server.
+- CLI checks: `node scripts/migrate-blog-to-knowledge.mjs` exits 0 in dry-run mode, creates no `backups/` directory and opens no DB connection; `scripts/publish-due-articles.mjs` exits 2 when `KNOWLEDGE_CRON_TOKEN` is missing.
+- Local `next start` HTTP verification (port 3111, `MONGO_URI` pointed at unreachable `127.0.0.1:59999`, `KNOWLEDGE_DB_READS=false`) — 18/18 scenario groups passed plus deep preview-token checks:
+  - Both legacy URLs return 200 with exact `/blog/<slug>` canonicals, single `| Tumanza` suffix, one `<h1>`, all legacy `headingId()` anchors plus `#quick-answer`/`#sources`/`#faq`, every TOC `href="#..."` resolving to a DOM `id`, visible publisher/note, disclaimer, external `rel="noopener noreferrer"` links, valid `BlogPosting`/`BreadcrumbList`/`FAQPage` JSON-LD, `publisher` containing only `@id` (`/#organization`), no `citation` while references are `[NEEDS REVIEW]`, and exactly one `Organization` node (`['Organization', 'OnlineStore']` from root layout).
+  - `/blog` canonical + `ItemList`; `/blog?q=...` `noindex` with no canonical; `/blog?category=<valid>` 308 → `/blog/category/<slug>` (preserving `?page`); out-of-range `?page=99` returns `noindex` 404 rather than a duplicate self-canonical; unknown category 404.
+  - `/sitemap.xml` contains Published articles and active categories only (no preview/search/pagination URLs); `/robots.txt` disallows `/blog/preview/`; `/llms.txt` clean UTF-8 with Islamabad NAP, phone, email and Knowledge links.
+  - Preview URLs with missing, bogus, expired, or article-mismatched tokens return 404 in <20 ms without DB queries; valid-signature tokens against an unreachable DB fail closed with 404 (never 500). `X-Robots-Tag: noindex, nofollow` and `Cache-Control: private, no-store` are present even on 404 preview responses.
+  - Every `/api/admin/knowledge/*` route returns 401 without auth (including with a bogus Bearer token) before any DB query; `run-scheduled` returns 401 on missing/wrong Bearer and accepts the configured `KNOWLEDGE_CRON_TOKEN` via `safeEqual`.
+  - Storefront pages `/`, `/products`, `/about`, `/contact` and `/tumanza-control-7x9p` return 200; `/shop` preserves its pre-existing 307 redirect to `/products`.
+
+**Limitations of local verification:**
+- No local `mongod` exists and `.env` `MONGO_URI` points to live Atlas, which was never connected to. DB-backed integration flows (live CRUD, revision persistence, actual scheduled publish writes, `KNOWLEDGE_DB_READS=true` cutover parity, live migration `--run`) must be exercised on an isolated staging MongoDB before production cutover. The public fallback (`KNOWLEDGE_DB_READS=false`) keeps `src/lib/blog.ts` serving unchanged until then.
+- ESLint is not configured in this repository (none added). Performance lab metrics (LCP/INP/CLS) and real-device 375/768/1280px browser screenshots were not measured; responsive CSS breakpoints, scroll-wrapped tables, mobile TOC layout, focus-visible rings, `prefers-reduced-motion` and semantic landmarks were reviewed statically.
+- Per owner instruction, §19 item 8 (phase-by-phase approval gate) was superseded by explicit authorisation to implement Phases 3–8 sequentially on this branch. Items 1–7 (and item 8's production rollout/migration approval) remain open and are **not** silently assumed:
+  1. `Tumuru` vs `Tumoro` canonical spelling (article slug stays `/blog/tumuru-tea-benefits-brewing` either way).
+  2. Live product catalogue confirmation and signature Shilajit naming for related-product links.
+  3. Named author/reviewer with verified credentials, or confirmation of Organization/editorial-team attribution (current default: unverified contributors never render personal bios/credentials or Person JSON-LD).
+  4. Reference verification policy for the 12 legacy `[NEEDS REVIEW]` citations and whether to enable `KNOWLEDGE_REQUIRE_VERIFIED_REFERENCES=true` (off by default).
+  5. Admin roles vs the existing single shared admin account (currently reuses `requireAdmin`).
+  6. VPS cron installation as `tumanza`, `Asia/Karachi` scheduling convention, and production `KNOWLEDGE_CRON_TOKEN` / `KNOWLEDGE_PREVIEW_SECRET` env vars.
+  7. Real photographs with source/licence metadata, `UPLOAD_DIR` backup coverage, `/images/shilajit.png` missing asset decision, and owner approval + isolated-DB rehearsal before running `migrate-blog-to-knowledge.mjs --run` or setting `KNOWLEDGE_DB_READS=true`.
