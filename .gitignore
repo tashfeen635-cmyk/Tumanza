@@ -30,6 +30,9 @@ yarn-error.log*
 /public/uploads/*
 !/public/uploads/.gitkeep
 
+# Local migration backups (contain DB snapshots)
+/backups/
+
 # OS and Editor metadata
 .DS_Store
 Thumbs.db
