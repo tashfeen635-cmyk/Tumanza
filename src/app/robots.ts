@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/tumanza-control-7x9p', '/api/'],
+        disallow: ['/tumanza-control-7x9p', '/api/', '/blog/preview/'],
       },
     ],
     sitemap: `${base}/sitemap.xml`,

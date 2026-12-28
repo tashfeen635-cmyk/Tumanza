@@ -1,10 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useStore } from '@/context/StoreContext';
 import { ProductItem, ReviewRecord } from '@/lib/types';
 import { resolveProductImage } from '@/lib/seo';
+import { SHILAJIT_USAGE_HREF } from '@/lib/shilajit-usage';
+import ShilajitUsageGuide from '@/components/products/ShilajitUsageGuide';
 
 interface Props {
   product: ProductItem;
@@ -15,7 +18,14 @@ export default function ProductDetailClient({ product }: Props) {
 
   const [quantity, setQuantity] = useState(1);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const [activeTab, setActiveTab] = useState<'overview' | 'reviews' | 'shipping'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'usage' | 'reviews' | 'shipping'>('overview');
+  const tabsRef = useRef<HTMLDivElement>(null);
+
+  const isShilajit = /shilajit/i.test(product.name);
+  const showUsageTab = () => {
+    setActiveTab('usage');
+    tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [avgRating, setAvgRating] = useState<number | null>(product.reviewAvg ?? null);
@@ -167,6 +177,33 @@ export default function ProductDetailClient({ product }: Props) {
               {descriptionText}
             </p>
 
+            {/* Shilajit Usage Instructions Shortcut */}
+            {isShilajit && (
+              <div className="mb-6 rounded-xl bg-[#fbf7f1] border border-[#eadaad] p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#541d2b] mb-1">
+                  New to Shilajit?
+                </p>
+                <p className="text-xs text-gray-600 mb-3">
+                  Check the age-by-age amounts for men and women, how to dissolve it, and who should see a doctor first.
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={showUsageTab}
+                    className="text-xs font-bold text-[#dfceae] bg-[#541d2b] hover:bg-[#3f1520] px-4 py-2 rounded-lg transition-colors"
+                  >
+                    How to Use Shilajit
+                  </button>
+                  <Link
+                    href={SHILAJIT_USAGE_HREF}
+                    className="text-xs font-semibold text-[#541d2b] hover:underline"
+                  >
+                    Full usage guide &rarr;
+                  </Link>
+                </div>
+              </div>
+            )}
+
             {/* Quantity Selector & Order Now Action */}
             <div className="space-y-4 mb-8">
               <div className="flex items-center gap-4">
@@ -235,22 +272,33 @@ export default function ProductDetailClient({ product }: Props) {
           </div>
         </div>
 
-        {/* Tabs Section: Overview / Reviews / Shipping */}
-        <div className="mt-14 border-t border-gray-200 pt-10">
-          <div className="flex border-b border-gray-200 gap-8">
+        {/* Tabs Section: Overview / How to Use / Reviews / Shipping */}
+        <div ref={tabsRef} className="mt-14 border-t border-gray-200 pt-10 scroll-mt-28">
+          <div className="flex border-b border-gray-200 gap-8 overflow-x-auto">
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
-              className={`pb-4 text-sm sm:text-base font-bold transition-all relative ${
+              className={`pb-4 text-sm sm:text-base font-bold transition-all relative whitespace-nowrap ${
                 activeTab === 'overview' ? 'text-[#541d2b] border-b-2 border-[#541d2b]' : 'text-gray-400 hover:text-gray-600'
               }`}
             >
               Product Overview
             </button>
+            {isShilajit && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('usage')}
+                className={`pb-4 text-sm sm:text-base font-bold transition-all relative whitespace-nowrap ${
+                  activeTab === 'usage' ? 'text-[#541d2b] border-b-2 border-[#541d2b]' : 'text-gray-400 hover:text-gray-600'
+                }`}
+              >
+                How to Use
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setActiveTab('reviews')}
-              className={`pb-4 text-sm sm:text-base font-bold transition-all relative ${
+              className={`pb-4 text-sm sm:text-base font-bold transition-all relative whitespace-nowrap ${
                 activeTab === 'reviews' ? 'text-[#541d2b] border-b-2 border-[#541d2b]' : 'text-gray-400 hover:text-gray-600'
               }`}
             >
@@ -259,7 +307,7 @@ export default function ProductDetailClient({ product }: Props) {
             <button
               type="button"
               onClick={() => setActiveTab('shipping')}
-              className={`pb-4 text-sm sm:text-base font-bold transition-all relative ${
+              className={`pb-4 text-sm sm:text-base font-bold transition-all relative whitespace-nowrap ${
                 activeTab === 'shipping' ? 'text-[#541d2b] border-b-2 border-[#541d2b]' : 'text-gray-400 hover:text-gray-600'
               }`}
             >
@@ -274,6 +322,21 @@ export default function ProductDetailClient({ product }: Props) {
                 <p>
                   Handpicked and sustainably packed to retain maximum natural freshness and nutritional benefits. Enjoy the authentic, rich taste of premium organic produce directly from nature.
                 </p>
+                {isShilajit && (
+                  <button
+                    type="button"
+                    onClick={showUsageTab}
+                    className="inline-flex items-center gap-2 text-sm font-bold text-[#541d2b] bg-[#dfceae]/30 hover:bg-[#dfceae]/60 px-4 py-2.5 rounded-xl border border-[#eadaad] transition-colors"
+                  >
+                    See How to Use Shilajit (men &amp; women) <span aria-hidden="true">&rarr;</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'usage' && isShilajit && (
+              <div className="max-w-none">
+                <ShilajitUsageGuide />
               </div>
             )}
 

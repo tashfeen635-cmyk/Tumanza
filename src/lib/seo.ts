@@ -1,4 +1,4 @@
-import { ProductItem } from '@/lib/types';
+import type { ProductItem } from '@/lib/types';
 import { absoluteUrl, BRAND, getSiteUrl } from '@/lib/site';
 import { CONTACT_INFO } from '@/lib/constants';
 
@@ -42,6 +42,7 @@ export function organizationJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@type': ['Organization', 'OnlineStore'],
+    '@id': absoluteUrl('/#organization'),
     name: BRAND.name,
     url: getSiteUrl(),
     logo: absoluteUrl('/img/tumanza-logo.webp'),

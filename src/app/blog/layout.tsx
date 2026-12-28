@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import './blog.css';
 
+// No `title` here: a layout-level title resets the inherited root title.template
+// for child segments. Each page supplies its own title and inherits `%s | Tumanza`.
 export const metadata: Metadata = {
-  title: 'Tumanza Journal — Wellness & Organic Living',
-  description: 'Explore the Tumanza Journal for expert insights on Himalayan Shilajit, organic dry fruits, herbs, teas, and natural wellness tips for your family.',
-  alternates: { canonical: '/blog' },
+  description:
+    'Evidence-reviewed guides to Himalayan herbs, wild teas, organic nuts and spices in the Tumanza Natural Products Knowledge Library.',
 };
 
 export default function BlogLayout({ children }: { children: React.ReactNode }) {

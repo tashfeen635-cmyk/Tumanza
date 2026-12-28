@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useStore } from '@/context/StoreContext';
 import { CONTACT_INFO } from '@/lib/constants';
+import { SHILAJIT_USAGE_HREF } from '@/lib/shilajit-usage';
 
 export default function Footer() {
   const pathname = usePathname();
@@ -144,6 +145,9 @@ export default function Footer() {
                   >
                     Terms &amp; Conditions
                   </a>
+                </li>
+                <li>
+                  <Link href={SHILAJIT_USAGE_HREF}>How to Use Shilajit</Link>
                 </li>
               </ul>
             </div>

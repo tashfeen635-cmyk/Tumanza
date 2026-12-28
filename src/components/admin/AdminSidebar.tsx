@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   BarChart3,
   Bell,
+  BookOpen,
   ChevronDown,
   ChevronRight,
   Database,
@@ -38,6 +39,9 @@ export type AdminSection =
   | 'purchases'
   | 'inventory'
   | 'instagram'
+  | 'knowledge-articles'
+  | 'knowledge-categories'
+  | 'knowledge-contributors'
   | 'settings'
   | 'notifications';
 
@@ -101,6 +105,15 @@ export function buildSidebarGroups(counts: {
       id: 'marketing',
       label: 'Marketing',
       items: [{ id: 'instagram', name: 'Instagram Feed', icon: InstagramIcon }],
+    },
+    {
+      id: 'knowledge',
+      label: 'Knowledge Library',
+      items: [
+        { id: 'knowledge-articles', name: 'Articles', icon: BookOpen },
+        { id: 'knowledge-categories', name: 'Categories', icon: Tag },
+        { id: 'knowledge-contributors', name: 'Authors & Reviewers', icon: Users },
+      ],
     },
     {
       id: 'system',

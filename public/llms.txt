@@ -1,11 +1,11 @@
 # Tumanza
 
-> Premium organic nuts, herbs, teas and superfoods — sourced with care and delivered across Pakistan.
+> Premium organic nuts, herbs, teas and superfoods - sourced with care and delivered across Pakistan.
 
 - Site: https://tumanza.com/
 - Shop: https://tumanza.com/shop
 - About: https://tumanza.com/about
-- Journal: https://tumanza.com/blog
+- Journal / Knowledge Library: https://tumanza.com/blog
 - Contact: https://tumanza.com/contact
 - Email: info@tumanza.com
 - WhatsApp: +92 317 0885816 (https://wa.me/923170885816)
@@ -18,7 +18,21 @@ Tumanza is an online store for organic dry fruits, nuts, herbs and teas. The bus
 
 ## Key pages
 
-- /shop — full product catalog
-- /product/{slug} — individual product pages with price, stock and reviews
-- /about — brand origin story
-- /contact — NAP and enquiry form
+- /shop - full product catalog
+- /product/{slug} - individual product pages with price, stock and reviews
+- /about - brand origin story
+- /contact - NAP and enquiry form
+
+## Knowledge Library (Natural Products)
+
+- [Knowledge Library](https://tumanza.com/blog): Educational guides with plain-language evidence labels (traditional use, laboratory research, animal research, human clinical research). Content is for general education only and is not medical advice, diagnosis or treatment.
+- [Shilajit in Pakistan: Benefits, Uses, Dosage & Quality Guide](https://tumanza.com/blog/shilajit-complete-guide-benefits-uses) - Category: Herbs & Supplements
+- [Tumuru (Wild Thyme) Tea: Benefits, Brewing & Buying Guide](https://tumanza.com/blog/tumuru-tea-benefits-brewing) - Category: Teas
+- [Herbs & Supplements category](https://tumanza.com/blog/category/herbs-supplements)
+- [Teas category](https://tumanza.com/blog/category/teas)
+
+## Editorial policy
+
+- Only Published articles are public; Draft, In Review, Scheduled, Archived and private preview pages are never indexed or listed here.
+- Each guide lists its sources and the date evidence was reviewed.
+- Named authors, reviewers and structured citations are marked verified only after independent verification; unverified credentials are never published.

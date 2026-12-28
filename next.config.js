@@ -21,6 +21,13 @@ const nextConfig = {
 
     return [
       { source: '/(.*)', headers: securityHeaders },
+      {
+        source: '/blog/preview/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'Cache-Control', value: 'private, no-store' },
+        ],
+      },
       { source: '/img/:path*', headers: immutableCache },
       { source: '/images/:path*', headers: immutableCache },
       { source: '/uploads/:path*', headers: immutableCache },

@@ -22,6 +22,9 @@ import AdminInventoryView from '@/components/admin/AdminInventoryView';
 import AdminCatalogSettingsView from '@/components/admin/AdminCatalogSettingsView';
 import AdminAccountSettingsView from '@/components/admin/AdminAccountSettingsView';
 import AdminNotificationsView from '@/components/admin/AdminNotificationsView';
+import AdminKnowledgeArticlesView from '@/components/admin/knowledge/AdminKnowledgeArticlesView';
+import AdminArticleCategoriesView from '@/components/admin/knowledge/AdminArticleCategoriesView';
+import AdminContributorsView from '@/components/admin/knowledge/AdminContributorsView';
 import { ConfirmDialog, ToastBanner } from '@/components/admin/admin-ui';
 import type { AdminNotice } from '@/components/admin/admin-types';
 
@@ -42,6 +45,9 @@ const ALL_SECTIONS: AdminSection[] = [
   'purchases',
   'inventory',
   'instagram',
+  'knowledge-articles',
+  'knowledge-categories',
+  'knowledge-contributors',
   'settings',
   'notifications',
 ];
@@ -75,6 +81,7 @@ export default function AdminPage() {
     sales: true,
     finance: true,
     marketing: false,
+    knowledge: true,
     system: false,
   });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -507,6 +514,30 @@ export default function AdminPage() {
         return <AdminInventoryView {...crudProps} />;
       case 'instagram':
         return <InstagramFeedEditor adminToken={adminToken} />;
+      case 'knowledge-articles':
+        return (
+          <AdminKnowledgeArticlesView
+            adminToken={adminToken}
+            notify={notify}
+            onSessionExpired={handleSessionExpired}
+          />
+        );
+      case 'knowledge-categories':
+        return (
+          <AdminArticleCategoriesView
+            adminToken={adminToken}
+            notify={notify}
+            onSessionExpired={handleSessionExpired}
+          />
+        );
+      case 'knowledge-contributors':
+        return (
+          <AdminContributorsView
+            adminToken={adminToken}
+            notify={notify}
+            onSessionExpired={handleSessionExpired}
+          />
+        );
       case 'settings':
         return <AdminAccountSettingsView {...crudProps} />;
       case 'notifications':

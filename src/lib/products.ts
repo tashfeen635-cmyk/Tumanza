@@ -1,6 +1,6 @@
 ﻿import { connectDB } from '@/lib/db';
 import { Product, Review } from '@/models';
-import { ProductItem } from '@/lib/types';
+import type { ProductItem } from '@/lib/types';
 import { extractIdSuffixFromSlug, resolveProductImage } from '@/lib/seo';
 import mongoose from 'mongoose';
 import { unstable_cache } from 'next/cache';
